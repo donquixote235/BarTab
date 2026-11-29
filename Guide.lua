@@ -13,7 +13,11 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.20: craft requests and crafting stations") .. "\n\n"
+        text = H("New in 1.60.1.21: nodes, sounds and asking your alts") .. "\n\n"
+            .. B .. "Hover an ore vein or herb in the world to see what your bars need of what it drops.\n"
+            .. B .. "Right-click a recipe in your profession window to ask another character to craft it.\n"
+            .. B .. "An optional sound when you reach a station you can craft at (Settings > Crafting), and a gray tag naming vendor items a bar still needs.\n\n"
+            .. H("New in 1.60.1.20: craft requests and crafting stations") .. "\n\n"
             .. B .. C("/bartab request") .. " lists what your other characters can craft; ask one to make something, and they get a bar for it and mail it when made. Each character shows what waits on them; hover a name for details.\n"
             .. B .. "A bar gets a glowing gold border when a click would craft it where you stand, and names a missing station or tool (\"Anvil\") in red; the tooltip lists each requirement.\n"
             .. B .. "Right-click the minimap button for a menu of BarTab's windows.\n\n"

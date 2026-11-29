@@ -1,18 +1,19 @@
-# BarTab 1.60.1.20: craft requests and crafting stations
+# BarTab 1.60.1.21: nodes, sounds and asking your alts
 
 A /reload is enough after installing; no new files this time.
 
 ## New
 
-- **Craft requests:** `/bartab request` (or "Craft requests" on the minimap button's or Crafting heading's right-click menu) lists what your other characters can craft. Your characters run down the left, a tab per profession across the top, with a search box, "Usable by me", collapsible categories sorted by difficulty, and item tooltips. Ask one to make something: they get a note at login and a bar for it at the top of "For your other characters", and what they make is offered in their mail window. Items that bind when picked up aren't listed.
-- **Who's waiting on whom:** each character in that window shows what waits on them ("2 craft requests, 1 ask"); hover a name for the details. At login, chat says which of your other characters have crafts or asks waiting.
-- **Stations and tools:** a bar gets a glowing gold border when a click would craft it where you stand, including making its materials first (at a forge with ore for a belt, the click smelts). A bar needing a station or tool you're not by names it in red on its right end ("Anvil"), and the tooltip lists each requirement, red if you're not by it, blue if you are. A chain makes its materials at the forge, then waits until you're at the anvil. Turn the border off in Settings > Crafting.
-- **Minimap menu:** right-click the minimap button for the guide, the restock list, asks, craft requests, craft priority, the profit calculator, what to craft next and the session summary, plus mail, bank or selling options where you are.
+- **Gathering nodes:** hover an ore vein or herb in the world to see what your bars need of what it drops ("BarTab: 4/20 for Copper Bar" on a Copper Vein, counting its stone and gems too), or that none of them need it. Follows the item tooltip setting.
+- **Ask another character to craft this:** right-click a recipe in your profession window when another of your characters knows it, and send them a craft request without opening the craft requests window.
+- **A sound at the station:** "Sound when I reach a station I can craft at" (Settings > Crafting, off by default) plays a short sound when you walk up to an anvil, forge or cooking fire, or light a fire, and a bar becomes ready to craft there. Choose Boop, Chime, Map ping or Ready check.
+- **Vendor items on the bar:** a bar waiting only on vendor items (thread, flux) names them in gray on its right end ("Coarse Thread"), and the tooltip says what to buy.
 
 ## Improved
 
-- Recipe bars show what you could make by making materials first: the lighter stretch, and "Crafts: 0 (+1)".
+- The craft-next key carries on a chain that's waiting for you (its next step is in another profession) before anything else.
 
 ## Fixed
 
-- A paused chain no longer carries on when you click a different recipe; that click now crafts what you clicked.
+- "After crafting" set from a bar's right-click menu now applies to the whole recipe, not just one ingredient's bar, so untracking after crafting no longer leaves part of the recipe behind.
+- "Other amount..." under a bar's Crafts menu sizes the bar again (since 1.60.1.20 it opened the craft request dialog).
