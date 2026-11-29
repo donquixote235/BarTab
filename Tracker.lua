@@ -1035,9 +1035,8 @@ function SetRequirementTag(bar, names)
     bar.text:SetPoint("RIGHT", tag, "LEFT", -4, 0)
 end
 
--- A soft gold glow just outside the bar, gently pulsing: a click would craft
+-- A gold border just outside the bar, gently pulsing: a click would craft
 -- it right here (settings.readyGlow, on by default).
-READY_GLOW_SIZE = 7
 function SetReadyGlow(bar, on)
     if not on then
         if bar.readyGlow then bar.readyGlow:Hide() end
@@ -1046,37 +1045,9 @@ function SetReadyGlow(bar, on)
     if not bar.readyGlow then
         local glow = CreateFrame("Frame", nil, bar)
         glow:SetAllPoints(bar)
-        local size = READY_GLOW_SIZE
-        local r, g, b = 1, 0.82, 0.25
-        local function Edge(orientation, near, far)
-            local texture = glow:CreateTexture(nil, "BACKGROUND")
-            texture:SetTexture("Interface\\Buttons\\WHITE8X8")
-            local ok = false
-            if CreateColor and texture.SetGradient then
-                ok = pcall(texture.SetGradient, texture, orientation,
-                    CreateColor(r, g, b, near), CreateColor(r, g, b, far))
-            end
-            if not ok and texture.SetGradientAlpha then
-                ok = pcall(texture.SetGradientAlpha, texture, orientation, r, g, b, near, r, g, b, far)
-            end
-            if not ok then texture:SetColorTexture(r, g, b, 0.45) end
-            return texture
-        end
-        -- Gradients run from the bottom (or left) to the top (or right).
-        local top = Edge("VERTICAL", 0.8, 0)
-        top:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0)
-        top:SetPoint("TOPRIGHT", bar, "TOPRIGHT", size, size)
-        local bottom = Edge("VERTICAL", 0, 0.8)
-        bottom:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0)
-        bottom:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", size, -size)
-        local left = Edge("HORIZONTAL", 0, 0.8)
-        left:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
-        left:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -size, 0)
-        local right = Edge("HORIZONTAL", 0.8, 0)
-        right:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
-        right:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", size, 0)
         -- A solid bright border hugging the bar, and a thin dark line around
-        -- it, so it shows against light ground as well as dark.
+        -- it, so it shows against light ground as well as dark. The side
+        -- strips run the full height, corners included, so it's even.
         local function Ring(inset, thickness, cr, cg, cb, ca, layer, sublevel)
             local function Strip()
                 local texture = glow:CreateTexture(nil, layer, nil, sublevel)
