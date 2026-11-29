@@ -278,53 +278,59 @@ function GetSegment(bar, index)
     return segment
 end
 
--- Diagonal stripes over a stretch of a bar: materials you have that
--- recipes higher in priority hold. Thin rotated lines in a frame that clips
--- them to the stretch; a plain gray stretch where the client can't.
-HELD_FILL = { 0.45, 0.45, 0.5 }
+-- Faint diagonal stripes over a stretch of a bar: materials you have that
+-- recipes higher in priority hold. Drawn in the bar itself, under its text:
+-- a gray stretch, and short lines tilted 45 degrees, each sized to fit the
+-- bar's height so none spills over (no lines where they'd cross an end).
+HELD_FILL = { 0.5, 0.5, 0.55 }
+HELD_FILL_ALPHA = 0.45
+HELD_LINE_ALPHA = 0.16
+HELD_LINE_GAP = 7
 function ShowHatch(bar, from, to)
     local hatch = bar.hatch
     if not hatch then
-        hatch = CreateFrame("Frame", nil, bar)
-        hatch:SetFrameLevel(bar:GetFrameLevel() + 1)
-        if hatch.SetClipsChildren then hatch:SetClipsChildren(true) end
-        hatch.base = hatch:CreateTexture(nil, "ARTWORK", nil, 1)
-        hatch.base:SetAllPoints(hatch)
+        hatch = { lines = {} }
+        hatch.base = bar:CreateTexture(nil, "ARTWORK", nil, 3)
         hatch.base:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
         hatch.base:SetVertexColor(HELD_FILL[1], HELD_FILL[2], HELD_FILL[3])
-        hatch.base:SetAlpha(0.7)
-        hatch.lines = {}
+        hatch.base:SetAlpha(HELD_FILL_ALPHA)
         bar.hatch = hatch
     end
-    hatch:ClearAllPoints()
-    hatch:SetPoint("TOPLEFT", bar, "TOPLEFT", from, 0)
-    hatch:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", from, 0)
-    hatch:SetWidth(math.max(1, to - from))
+    hatch.base:ClearAllPoints()
+    hatch.base:SetPoint("TOPLEFT", bar, "TOPLEFT", from, 0)
+    hatch.base:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", from, 0)
+    hatch.base:SetWidth(math.max(1, to - from))
+    hatch.base:Show()
     local height = bar:GetHeight() or 12
-    local canClip = hatch.SetClipsChildren ~= nil
-    local count = canClip and math.ceil((to - from + height) / 6) or 0
-    for i = 1, math.max(count, #hatch.lines) do
-        local line = hatch.lines[i]
-        if i <= count then
+    local count = 0
+    local canRotate = hatch.base.SetRotation ~= nil
+    if canRotate then
+        -- A line's tilted box is about as wide as the bar is tall.
+        local x = from + height / 2 + 1
+        while x + height / 2 <= to do
+            count = count + 1
+            local line = hatch.lines[count]
             if not line then
-                line = hatch:CreateTexture(nil, "OVERLAY")
-                line:SetColorTexture(1, 1, 1, 0.35)
-                if line.SetRotation then line:SetRotation(math.rad(45)) end
-                hatch.lines[i] = line
+                line = bar:CreateTexture(nil, "ARTWORK", nil, 4)
+                line:SetColorTexture(1, 1, 1, HELD_LINE_ALPHA)
+                line:SetRotation(math.rad(45))
+                hatch.lines[count] = line
             end
-            line:SetSize(2, height * 2)
+            line:SetSize(1.5, height * 1.3)
             line:ClearAllPoints()
-            line:SetPoint("CENTER", hatch, "LEFT", (i - 1) * 6 - height / 2, 0)
+            line:SetPoint("CENTER", bar, "LEFT", x, 0)
             line:Show()
-        elseif line then
-            line:Hide()
+            x = x + HELD_LINE_GAP
         end
     end
-    hatch:Show()
+    for i = count + 1, #hatch.lines do hatch.lines[i]:Hide() end
 end
 
 function HideHatch(bar)
-    if bar.hatch then bar.hatch:Hide() end
+    local hatch = bar.hatch
+    if not hatch then return end
+    hatch.base:Hide()
+    for _, line in ipairs(hatch.lines) do line:Hide() end
 end
 
 -- A thin dark line marking where one craft ends and the next begins.
