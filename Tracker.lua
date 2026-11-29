@@ -280,10 +280,11 @@ end
 
 -- Diagonal stripes over a stretch of a bar: materials you have that
 -- recipes higher in priority hold. The stretch keeps the color it would
--- have (blue if the recipe could craft with them, orange if not), with
--- darker stripes over it, edge to edge, clipped to the stretch. The bar's
+-- have (blue if the recipe could craft with them, orange if not), made
+-- darker by a faint black layer, with darker stripes over it, edge to edge, clipped to the stretch. The bar's
 -- text moves to a layer above, so the stripes never cover it.
 HELD_LINE_COLOR = { 0, 0, 0, 0.35 }
+HELD_DIM_ALPHA = 0.4 -- a faint black layer: a darker version of the color
 HELD_LINE_GAP = 6
 function ShowHatch(bar, from, to, color)
     if not bar.textLayer and bar.text and bar.text.SetParent then
@@ -300,6 +301,9 @@ function ShowHatch(bar, from, to, color)
         hatch.base = hatch:CreateTexture(nil, "ARTWORK", nil, 1)
         hatch.base:SetAllPoints(hatch)
         hatch.base:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        hatch.dim = hatch:CreateTexture(nil, "ARTWORK", nil, 2)
+        hatch.dim:SetAllPoints(hatch)
+        hatch.dim:SetColorTexture(0, 0, 0, HELD_DIM_ALPHA)
         hatch.lines = {}
         bar.hatch = hatch
     end
@@ -318,7 +322,7 @@ function ShowHatch(bar, from, to, color)
             count = count + 1
             local line = hatch.lines[count]
             if not line then
-                line = hatch:CreateTexture(nil, "ARTWORK", nil, 2)
+                line = hatch:CreateTexture(nil, "ARTWORK", nil, 3)
                 line:SetColorTexture(HELD_LINE_COLOR[1], HELD_LINE_COLOR[2], HELD_LINE_COLOR[3], HELD_LINE_COLOR[4])
                 line:SetRotation(math.rad(45))
                 hatch.lines[count] = line
