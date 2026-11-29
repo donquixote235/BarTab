@@ -9311,14 +9311,14 @@ function ShowRequestDetails(owner, key)
     GameTooltip:Show()
 end
 
+-- Every other character on the realm and faction, crafters or not (asks can
+-- wait on anyone).
 function RequestCrafters()
-    local list = {}
-    for _, key in ipairs(OtherCharacters()) do
-        if settings.producers and settings.producers[key] and next(settings.producers[key]) then
-            list[#list + 1] = key
-        end
-    end
-    return list
+    return OtherCharacters()
+end
+
+function KnowsRecipes(key)
+    return settings.producers and settings.producers[key] and next(settings.producers[key]) and true or false
 end
 
 function ShowRequestWindow()
@@ -9382,6 +9382,27 @@ function ShowRequestWindow()
             end)
             frame.crafterButtons[i] = button
         end
+        -- More characters than rows: a thin bar on the column's right, and
+        -- the mouse wheel over the column.
+        frame.crafterScroll = CreateFrame("Slider", nil, frame)
+        frame.crafterScroll:SetOrientation("VERTICAL")
+        frame.crafterScroll:SetSize(8, REQUEST_CRAFTER_ROWS * 30 - 2)
+        frame.crafterScroll:SetPoint("TOPLEFT", REQUEST_LEFT - 12, -52)
+        frame.crafterScroll.track = frame.crafterScroll:CreateTexture(nil, "BACKGROUND")
+        frame.crafterScroll.track:SetAllPoints(frame.crafterScroll)
+        frame.crafterScroll.track:SetColorTexture(0, 0, 0, 0.4)
+        frame.crafterScroll:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+        local crafterThumb = frame.crafterScroll.GetThumbTexture and frame.crafterScroll:GetThumbTexture()
+        if crafterThumb then crafterThumb:SetSize(12, 20) end
+        frame.crafterScroll:SetValueStep(1)
+        if frame.crafterScroll.SetObeyStepOnDrag then frame.crafterScroll:SetObeyStepOnDrag(true) end
+        frame.crafterScroll:SetScript("OnValueChanged", function(_, value)
+            value = math.floor(value + 0.5)
+            if not frame.drawing and value ~= (frame.crafterOffset or 0) then
+                frame.crafterOffset = value
+                DrawRequestWindow()
+            end
+        end)
         frame.divider = frame:CreateTexture(nil, "ARTWORK")
         frame.divider:SetColorTexture(1, 1, 1, 0.15)
         frame.divider:SetPoint("TOPLEFT", REQUEST_LEFT, -30)
@@ -9455,8 +9476,15 @@ function ShowRequestWindow()
             end
         end)
         frame:EnableMouseWheel(true)
-        frame:SetScript("OnMouseWheel", function(_, delta)
-            frame.offset = (frame.offset or 0) - delta * 3
+        frame:SetScript("OnMouseWheel", function(self, delta)
+            -- Over the character column: scroll the characters.
+            local x = GetCursorPosition and GetCursorPosition()
+            local left, scale = self.GetLeft and self:GetLeft(), self.GetEffectiveScale and self:GetEffectiveScale()
+            if x and left and scale and scale > 0 and x / scale - left < REQUEST_LEFT then
+                frame.crafterOffset = (frame.crafterOffset or 0) - delta
+            else
+                frame.offset = (frame.offset or 0) - delta * 3
+            end
             DrawRequestWindow()
         end)
 
@@ -9470,6 +9498,7 @@ function ShowRequestWindow()
         requestFrame = frame
     end
     frame.offset = 0
+    frame.crafterOffset = nil
     frame.usable:SetChecked(settings.requestUsableOnly and true or false)
     DrawRequestWindow()
     frame:Show()
@@ -9483,11 +9512,32 @@ function DrawRequestWindow()
 
     -- Characters.
     local crafters = RequestCrafters()
-    local valid = false
-    for _, key in ipairs(crafters) do if key == frame.crafter then valid = true end end
-    if not valid then frame.crafter = crafters[1] end
+    local valid, selectedAt = false, nil
+    for i, key in ipairs(crafters) do if key == frame.crafter then valid = true; selectedAt = i end end
+    if not valid then
+        -- The first who knows recipes, else the first.
+        frame.crafter, selectedAt = crafters[1], crafters[1] and 1 or nil
+        for i, key in ipairs(crafters) do
+            if KnowsRecipes(key) then frame.crafter, selectedAt = key, i; break end
+        end
+        frame.crafterOffset = nil
+    end
+    local mostCrafters = math.max(0, #crafters - REQUEST_CRAFTER_ROWS)
+    if frame.crafterOffset == nil then
+        -- Newly opened: the selected character in view.
+        frame.crafterOffset = selectedAt and math.max(0, selectedAt - REQUEST_CRAFTER_ROWS) or 0
+    end
+    frame.crafterOffset = math.max(0, math.min(frame.crafterOffset, mostCrafters))
+    if frame.crafterScroll then
+        frame.drawing = true
+        frame.crafterScroll:SetMinMaxValues(0, mostCrafters)
+        frame.crafterScroll:SetValue(frame.crafterOffset)
+        frame.drawing = nil
+        frame.crafterScroll:SetShown(mostCrafters > 0)
+    end
     for i, button in ipairs(frame.crafterButtons) do
-        local key = crafters[i]
+        local key = crafters[i + frame.crafterOffset]
+        button:SetWidth(REQUEST_LEFT - (mostCrafters > 0 and 30 or 20))
         if key then
             button.crafter = key
             local selected = key == frame.crafter
@@ -9509,6 +9559,7 @@ function DrawRequestWindow()
     local tabs = { false }
     for _, name in ipairs(professions) do tabs[#tabs + 1] = name end
     if #professions <= 1 then tabs = { professions[1] or false } end
+    if #professions == 0 then tabs = {} end
     -- Each as wide as its name; a smaller font if they don't all fit.
     local available = REQUEST_WIDTH - REQUEST_LEFT - 24
     local function Lay(font)
@@ -9554,7 +9605,13 @@ function DrawRequestWindow()
 
     -- Recipes.
     local lines = {}
-    if frame.crafter then
+    if frame.crafter and not KnowsRecipes(frame.crafter) then
+        frame.more:SetText("")
+        frame.scroll:Hide()
+        lines[1] = { header = true, text = "|cffffd200No crafting professions known for " .. CharacterName(frame.crafter) .. ".|r" }
+        lines[2] = { header = true, text = "|cff999999If they have one, open it once on them so BarTab learns their recipes.|r" }
+        lines[3] = { header = true, text = "|cff999999You can still ask them for items they hold: /bartab ask.|r" }
+    elseif frame.crafter then
         local list = CraftableBy(frame.crafter, frame.search:GetText(), frame.profession)
         -- Soulbound on pickup can't be mailed: left out. "Usable by me":
         -- only what the character you're on could use.
