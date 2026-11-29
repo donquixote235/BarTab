@@ -2291,7 +2291,18 @@ function ScanProducers()
     for name, entry in pairs(index) do
         if entry.profession == profession then index[name] = nil end
     end
-    for _, recipeID in ipairs(ids) do
+    -- A recipe's category in the profession window (Intellect Food, Mail
+    -- Armor), and its place in the list, for the craft request window.
+    local categoryNames = {}
+    local function CategoryName(categoryID)
+        if not categoryID then return nil end
+        if categoryNames[categoryID] == nil then
+            local ok, category = pcall(C_TradeSkillUI.GetCategoryInfo, categoryID)
+            categoryNames[categoryID] = (ok and type(category) == "table" and category.name) or false
+        end
+        return categoryNames[categoryID] or nil
+    end
+    for position, recipeID in ipairs(ids) do
         local okRecipe, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
         if okRecipe and type(info) == "table" and info.name then
             index[string.lower(info.name)] = { recipeID = recipeID, profession = profession,
@@ -2309,6 +2320,8 @@ function ScanProducers()
                     skillLineID = (tonumber(base.professionID) or 0) > 0 and base.professionID or nil,
                     qty = math.max(1, tonumber(schematic.quantityMin) or 1),
                     name = GetItemNameByID(output),
+                    category = C_TradeSkillUI.GetCategoryInfo and CategoryName(info.categoryID) or nil,
+                    position = position,
                 }
             end
         end
@@ -8971,10 +8984,26 @@ function CraftableBy(character, search, profession)
             list[#list + 1] = { itemID = itemID, entry = entry, name = name }
         end
     end
+    -- Profession, then category in the profession window's order (where its
+    -- first recipe sits), then the recipe's own place (or its name).
+    local categoryFirst = {}
+    for _, craft in ipairs(list) do
+        local key = (craft.entry.profession or "") .. "\0" .. (craft.entry.category or "")
+        local position = craft.entry.position or math.huge
+        if not categoryFirst[key] or position < categoryFirst[key] then categoryFirst[key] = position end
+    end
     table.sort(list, function(a, b)
         if (a.entry.profession or "") ~= (b.entry.profession or "") then
             return (a.entry.profession or "") < (b.entry.profession or "")
         end
+        local ka = (a.entry.profession or "") .. "\0" .. (a.entry.category or "")
+        local kb = (b.entry.profession or "") .. "\0" .. (b.entry.category or "")
+        if ka ~= kb then
+            if categoryFirst[ka] ~= categoryFirst[kb] then return categoryFirst[ka] < categoryFirst[kb] end
+            return ka < kb
+        end
+        local pa, pb = a.entry.position or math.huge, b.entry.position or math.huge
+        if pa ~= pb then return pa < pb end
         return a.name < b.name
     end)
     return list
@@ -9059,6 +9088,14 @@ local function RequestRow(frame, index)
     row.text:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
     row.text:SetJustifyH("LEFT")
     if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    -- A section heading: click to collapse or open it.
+    row:SetScript("OnMouseUp", function(self)
+        if self.sectionKey and requestFrame then
+            requestFrame.collapsed = requestFrame.collapsed or {}
+            requestFrame.collapsed[self.sectionKey] = not requestFrame.collapsed[self.sectionKey] or nil
+            DrawRequestWindow()
+        end
+    end)
     -- Hover: the item's own tooltip, as in your bags.
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self)
@@ -9239,14 +9276,37 @@ function DrawRequestWindow()
     local tabs = { false }
     for _, name in ipairs(professions) do tabs[#tabs + 1] = name end
     if #professions <= 1 then tabs = { professions[1] or false } end
-    -- As wide as they can be, up to a point, for long names (Leatherworking).
-    local shown = math.min(#tabs, #frame.tabs)
-    local tabWidth = math.min(130, math.floor((REQUEST_WIDTH - REQUEST_LEFT - 24) / math.max(1, shown)) - 2)
+    -- Each as wide as its name; a smaller font if they don't all fit.
+    local available = REQUEST_WIDTH - REQUEST_LEFT - 24
+    local function Lay(font)
+        local widths, total = {}, 0
+        for i, tab in ipairs(frame.tabs) do
+            if i <= #tabs then
+                tab:SetText(tabs[i] or "All")
+                local label = tab.GetFontString and tab:GetFontString()
+                if label and font then label:SetFontObject(font) end
+                local textWidth = label and label.GetStringWidth and label:GetStringWidth() or 60
+                widths[i] = math.max(44, math.ceil(textWidth) + 20)
+                total = total + widths[i] + 2
+            end
+        end
+        return widths, total
+    end
+    local widths, total = Lay("GameFontNormal")
+    if total > available then widths, total = Lay("GameFontNormalSmall") end
+    if total > available then
+        -- Still too wide: share the room evenly.
+        for i in pairs(widths) do widths[i] = math.floor(available / #tabs) - 2 end
+    end
+    local x = REQUEST_LEFT + 10
     for i, tab in ipairs(frame.tabs) do
         local choice = tabs[i]
-        tab:SetWidth(tabWidth)
-        tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", REQUEST_LEFT + 10 + (i - 1) * (tabWidth + 2), -30)
+        if widths[i] then
+            tab:SetWidth(widths[i])
+            tab:ClearAllPoints()
+            tab:SetPoint("TOPLEFT", x, -30)
+            x = x + widths[i] + 2
+        end
         if choice ~= nil and i <= #tabs then
             tab.profession = choice or nil
             tab:SetText(choice or "All")
@@ -9263,18 +9323,39 @@ function DrawRequestWindow()
     local lines = {}
     if frame.crafter then
         local list = CraftableBy(frame.crafter, frame.search:GetText(), frame.profession)
-        local pages = math.max(1, math.ceil(#list / REQUEST_LIST_ROWS))
+        -- Sections as in the profession window: a heading per category (per
+        -- profession on the All tab), click to collapse. Searching opens them.
+        frame.collapsed = frame.collapsed or {}
+        local searching = (frame.search:GetText() or "") ~= ""
+        local all, counts = {}, {}
+        for _, craft in ipairs(list) do
+            local section = craft.entry.category or craft.entry.profession or "Recipes"
+            if not frame.profession and #professions > 1 then
+                section = (craft.entry.profession or "?") .. (craft.entry.category and (": " .. craft.entry.category) or "")
+            end
+            craft.section = section
+            counts[section] = (counts[section] or 0) + 1
+        end
+        local current
+        local crafter = frame.crafter
+        for _, craft in ipairs(list) do
+            local key = crafter .. "\0" .. craft.section
+            if craft.section ~= current then
+                current = craft.section
+                local open = searching or not frame.collapsed[key]
+                all[#all + 1] = { header = true, text = (open and "|cffffd200- " or "|cffffd200+ ") .. craft.section
+                    .. "|r  |cff808080(" .. counts[craft.section] .. ")|r", key = key }
+            end
+            if searching or not frame.collapsed[key] then
+                all[#all + 1] = { itemID = craft.itemID,
+                    text = craft.name .. (ItemBindsOnPickup(craft.itemID) and "  |cffff8040(binds when picked up)|r" or ""),
+                    button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
+            end
+        end
+        local pages = math.max(1, math.ceil(#all / REQUEST_LIST_ROWS))
         frame.page = math.min(frame.page or 1, pages)
         local first = (frame.page - 1) * REQUEST_LIST_ROWS + 1
-        for i = first, math.min(#list, first + REQUEST_LIST_ROWS - 1) do
-            local craft = list[i]
-            local crafter = frame.crafter
-            lines[#lines + 1] = { itemID = craft.itemID,
-                text = craft.name .. ((not frame.profession and #professions > 1)
-                    and ("  |cff808080(" .. (craft.entry.profession or "?") .. ")|r") or "")
-                    .. (ItemBindsOnPickup(craft.itemID) and "  |cffff8040(binds when picked up)|r" or ""),
-                button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
-        end
+        for i = first, math.min(#all, first + REQUEST_LIST_ROWS - 1) do lines[#lines + 1] = all[i] end
         frame.more:SetText(#list == 0 and "No recipes match."
             or (pages > 1 and ("Page " .. frame.page .. " of " .. pages .. " (" .. #list .. " recipes)")
                 or (#list .. (#list == 1 and " recipe" or " recipes"))))
@@ -9291,13 +9372,18 @@ function DrawRequestWindow()
         index = index + 1
         local row = RequestRow(frame, index)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", REQUEST_LEFT + 14, -84 - (i - 1) * 19)
+        row:SetPoint("TOPLEFT", REQUEST_LEFT + 14 + ((line and not line.header) and 10 or 0), -84 - (i - 1) * 19)
         if line then
             row.text:SetText(line.text)
             row.itemID = line.itemID
-            row.button:SetText(line.button)
-            row.button:SetScript("OnClick", line.action)
-            row.button:Show()
+            row.sectionKey = line.header and line.key or nil
+            if line.button then
+                row.button:SetText(line.button)
+                row.button:SetScript("OnClick", line.action)
+                row.button:Show()
+            else
+                row.button:Hide()
+            end
             row:Show()
         else
             row.itemID = nil
@@ -9339,6 +9425,7 @@ function DrawRequestWindow()
         local row = RequestRow(frame, index)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", REQUEST_LEFT + 14, top - (i - 1) * 19)
+        row.sectionKey = nil
         if line then
             row.text:SetText(line.text)
             row.itemID = line.itemID
