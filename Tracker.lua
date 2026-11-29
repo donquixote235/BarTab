@@ -278,6 +278,55 @@ function GetSegment(bar, index)
     return segment
 end
 
+-- Diagonal stripes over a stretch of a bar: materials you have that
+-- recipes higher in priority hold. Thin rotated lines in a frame that clips
+-- them to the stretch; a plain gray stretch where the client can't.
+HELD_FILL = { 0.45, 0.45, 0.5 }
+function ShowHatch(bar, from, to)
+    local hatch = bar.hatch
+    if not hatch then
+        hatch = CreateFrame("Frame", nil, bar)
+        hatch:SetFrameLevel(bar:GetFrameLevel() + 1)
+        if hatch.SetClipsChildren then hatch:SetClipsChildren(true) end
+        hatch.base = hatch:CreateTexture(nil, "ARTWORK", nil, 1)
+        hatch.base:SetAllPoints(hatch)
+        hatch.base:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        hatch.base:SetVertexColor(HELD_FILL[1], HELD_FILL[2], HELD_FILL[3])
+        hatch.base:SetAlpha(0.7)
+        hatch.lines = {}
+        bar.hatch = hatch
+    end
+    hatch:ClearAllPoints()
+    hatch:SetPoint("TOPLEFT", bar, "TOPLEFT", from, 0)
+    hatch:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", from, 0)
+    hatch:SetWidth(math.max(1, to - from))
+    local height = bar:GetHeight() or 12
+    local canClip = hatch.SetClipsChildren ~= nil
+    local count = canClip and math.ceil((to - from + height) / 6) or 0
+    for i = 1, math.max(count, #hatch.lines) do
+        local line = hatch.lines[i]
+        if i <= count then
+            if not line then
+                line = hatch:CreateTexture(nil, "OVERLAY")
+                line:SetColorTexture(1, 1, 1, 0.35)
+                if line.SetRotation then line:SetRotation(math.rad(45)) end
+                hatch.lines[i] = line
+            end
+            line:SetSize(2, height * 2)
+            line:ClearAllPoints()
+            line:SetPoint("CENTER", hatch, "LEFT", (i - 1) * 6 - height / 2, 0)
+            line:Show()
+        elseif line then
+            line:Hide()
+        end
+    end
+    hatch:Show()
+end
+
+function HideHatch(bar)
+    if bar.hatch then bar.hatch:Hide() end
+end
+
 -- A thin dark line marking where one craft ends and the next begins.
 function GetDivider(bar, index)
     bar.dividers = bar.dividers or {}
@@ -351,6 +400,7 @@ function UpdateSegments(bar, item, count, craftable)
     for _, line in ipairs(bar.dividers or {}) do
         line:Hide()
     end
+    HideHatch(bar)
 
     -- Fill-up items: blue once this bundle is enough to fill it.
     if item.container then
@@ -373,7 +423,15 @@ function UpdateSegments(bar, item, count, craftable)
     if item.matBar or item.recBar then
         local range = item.goal - item.start
         local width = bar:GetWidth()
-        if range <= 0 or not width or width <= 0 or count <= 0 then return end
+        if range <= 0 or not width or width <= 0 then return end
+        -- What recipes higher in priority hold: striped, after the fill.
+        local heldUnits = item.recBar and RecipeHeldUnits and RecipeHeldUnits(item) or 0
+        if heldUnits > 0 then
+            local from = math.max(0, math.min(count, item.goal) - item.start)
+            local to = math.min(range, from + heldUnits)
+            if to > from then ShowHatch(bar, from / range * width, to / range * width) end
+        end
+        if count <= 0 then return end
         local used, whole = 0, 0
         if item.recBar then
             -- What you can really craft (vials and other uncounted

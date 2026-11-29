@@ -6843,6 +6843,26 @@ function RecipeBarCounts(item)
     return units, math.max(1, needed), have or 0, planned, whole
 end
 
+-- Units of a recipe bar you have but that recipes higher in priority hold
+-- (drawn striped after the bar's fill).
+function RecipeHeldUnits(item)
+    local held = RecipeHeld(item.forRecipe)
+    if not next(held) then return 0 end
+    local have = {}
+    for _, reagent in ipairs(GetRecipeReagents(item.forRecipe) or {}) do
+        have[string.lower(reagent.name)] = reagent.have or 0
+    end
+    local units = 0
+    for _, row in ipairs((RecipeBarRows(item))) do
+        local name = string.lower(row.name)
+        if not row.vendor and held[name] then
+            local counted = math.min(row.count, row.goal)
+            units = units + math.max(0, math.min(row.goal, have[name] or 0) - counted)
+        end
+    end
+    return units
+end
+
 function SyncMaterialBars()
     local wanted, recipesSeen = {}, {}
     for key, item in pairs(trackedItems) do
