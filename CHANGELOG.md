@@ -2,7 +2,7 @@
 
 ## 1.60.1.21
 
-- Gathering nodes: hovering an ore vein or herb in the world, or its dot on the minimap, adds BarTab lines for what it drops ("BarTab: 4/20 for Copper Bar" on a Copper Vein, counting its stone and gems too), or "BarTab: none of your bars need this". Follows the item tooltip setting.
+- Gathering nodes: hovering an ore vein or herb in the world adds BarTab lines for what it drops ("BarTab: 4/20 for Copper Bar" on a Copper Vein, counting its stone and gems too), or "BarTab: none of your bars need this". Follows the item tooltip setting.
 - Right-click a recipe in the profession window for "Ask Vespera to craft this..." when another of your characters knows it (a submenu when several do): the same craft request as the craft requests window. Not for items that bind when picked up.
 - Fixed: "Other amount..." under a bar's Crafts menu asked how many to request from another character instead of sizing the bar (broken since 1.60.1.20).
 - The craft-next key carries on a paused chain first (one waiting for a key or click because its next step is in another profession), even when another bar above it is ready; before, it crafted that bar and dropped the chain. The "Next:" message mentions the key.

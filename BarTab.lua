@@ -972,8 +972,9 @@ HERB_NODES = {
 -- Herbs that also give another (Swiftthistle from Mageroyal and Briarthorn).
 HERB_EXTRA = { ["Mageroyal"] = { "Swiftthistle" }, ["Briarthorn"] = { "Swiftthistle" } }
 
--- A name off a tooltip, plain: no icons, colors or the minimap's up and
--- down arrows ("▲ Copper Vein").
+-- A name off a tooltip, plain: no icons, colors or arrows. (The minimap's
+-- node dots show their names in this tooltip too, but as text the game
+-- keeps secret from addons, so only nodes in the world get BarTab lines.)
 function PlainNodeName(text)
     text = text:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     text = text:gsub("^[^%a]+", ""):gsub("[^%a']+$", "")
@@ -996,15 +997,6 @@ function NodeDrops(name)
 end
 
 function AddNodeTooltipLines(tooltip, how)
-    if settings.debugCraft and CraftLog then
-        local owner = tooltip and tooltip.GetOwner and tooltip:GetOwner()
-        local first = tooltip and tooltip.GetName and tooltip:GetName() and _G[tooltip:GetName() .. "TextLeft1"]
-        local text = first and first.GetText and first:GetText()
-        if issecretvalue and issecretvalue(text) then text = "(secret)" end
-        CraftLog(("tooltip %s via %s, owner %s: %s"):format(tostring(tooltip and tooltip.GetName and tooltip:GetName()),
-            tostring(how), tostring(owner and owner.GetName and owner:GetName()),
-            tostring(text):gsub("|", "||"):gsub("\n", " / ")))
-    end
     if settings.itemTooltips == false or not tooltip then return end
     if tooltip.bartabNodeDone then return end
     -- Not a unit or an item: a world object.
@@ -1025,11 +1017,7 @@ function AddNodeTooltipLines(tooltip, how)
             end
         end
     end
-    if not drops then
-        local owner = tooltip.GetOwner and tooltip:GetOwner()
-        if owner and owner == _G.Minimap and CraftLog then CraftLog("minimap tooltip, no node: " .. title:gsub("|", "||")) end
-        return
-    end
+    if not drops then return end
     tooltip.bartabNodeDone = true
     local before = tooltip.NumLines and tooltip:NumLines() or 0
     for _, drop in ipairs(drops) do
@@ -1046,80 +1034,6 @@ if GameTooltip and GameTooltip.HookScript then
     pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
     pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self, "show") end)
 end
--- Debug (craft log on): twice a second, note every visible tooltip-type
--- frame, and any visible text naming a vein or herb, with the frame that
--- holds it, to find what the minimap uses for its node dots.
-local function FrameLabel(frame)
-    local parts = {}
-    for _ = 1, 4 do
-        if not frame then break end
-        local ok, name = pcall(frame.GetName, frame)
-        local okType, kind = pcall(frame.GetObjectType, frame)
-        parts[#parts + 1] = ((ok and name) or "?") .. "(" .. ((okType and kind) or "?") .. ")"
-        local okParent, parent = pcall(frame.GetParent, frame)
-        frame = okParent and parent or nil
-    end
-    return table.concat(parts, " < ")
-end
-local function NodeText(text)
-    if type(text) ~= "string" then return false end
-    return text:find("Vein") or text:find("Deposit") or (NodeDrops and NodeDrops(text) ~= nil)
-end
-if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(0.5, function()
-        if not (settings and settings.debugCraft and EnumerateFrames) then
-            finderAnnounced = nil
-            return
-        end
-        local ok, err = pcall(function()
-            if not finderAnnounced then
-                finderAnnounced = true
-                CraftLog("finder running")
-            end
-            local found = {}
-            local frame = EnumerateFrames()
-            while frame do
-                local okShown, shown = pcall(frame.IsVisible, frame)
-                if okShown and shown then
-                    local okType, kind = pcall(frame.GetObjectType, frame)
-                    if okType and kind == "GameTooltip" then
-                        local first = frame:GetName() and _G[frame:GetName() .. "TextLeft1"]
-                        local title = first and first:GetText()
-                        if issecretvalue and issecretvalue(title) then title = "(secret)" end
-                        found[#found + 1] = "tooltip " .. FrameLabel(frame) .. ": " .. tostring(title)
-                    end
-                    local okRegions, regions = pcall(function() return { frame:GetRegions() } end)
-                    for _, region in ipairs(okRegions and regions or {}) do
-                        local okText, text = pcall(function() return region.GetText and region:GetText() end)
-                        if okText and issecretvalue and issecretvalue(text) then
-                            -- Text the game won't let addons read: note where.
-                            if region.IsVisible and region:IsVisible() then
-                                found[#found + 1] = "secret text in " .. FrameLabel(frame)
-                            end
-                        elseif okText and text ~= nil then
-                            local okNode, isNode = pcall(NodeText, text)
-                            if not okNode then
-                                if region.IsVisible and region:IsVisible() then
-                                    found[#found + 1] = "unreadable text in " .. FrameLabel(frame)
-                                end
-                            elseif isNode and region.IsVisible and region:IsVisible() then
-                                found[#found + 1] = "text in " .. FrameLabel(frame) .. ": " .. text
-                            end
-                        end
-                    end
-                end
-                frame = EnumerateFrames(frame)
-            end
-            local line = #found > 0 and table.concat(found, " || "):gsub("|", "!"):gsub("\n", " / ") or "nothing"
-            if line ~= lastFinderLine then
-                lastFinderLine = line
-                CraftLog("finder: " .. line)
-            end
-        end)
-        if not ok then CraftLog("finder error: " .. tostring(err)) end
-    end)
-end
-
 -- The minimap can change the text of a tooltip that's already showing.
 if hooksecurefunc and GameTooltip then
     pcall(hooksecurefunc, GameTooltip, "SetText", function(self)
