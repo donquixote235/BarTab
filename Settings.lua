@@ -964,14 +964,19 @@ function CreateMinimapButton()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT")
 
-    button:SetScript("OnClick", function(_, mouseButton)
-        if mouseButton == "RightButton" then ShowGuide() else ToggleConfig() end
+    button:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            GameTooltip:Hide()
+            Safe("minimap menu", ShowMinimapMenu)(self)
+        else
+            ToggleConfig()
+        end
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("BarTab")
         GameTooltip:AddLine("Click: settings", 1, 1, 1)
-        GameTooltip:AddLine("Right-click: user's guide", 1, 1, 1)
+        GameTooltip:AddLine("Right-click: guide, restock, requests and more", 1, 1, 1)
         GameTooltip:AddLine("Drag: move around the minimap", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
@@ -993,6 +998,48 @@ function CreateMinimapButton()
 
     minimapButton = button
     PositionMinimapButton()
+end
+
+-- Right-click on the minimap button: the guide, then BarTab's windows (the
+-- same as their slash commands), and what fits where you are (a mailbox,
+-- the bank, a vendor).
+function ShowMinimapMenu(owner)
+    local function Run(command) return function() SlashCmdList.BARTAB(command) end end
+    local entries = {
+        { "Guide", Run("guide") },
+        { divider = true },
+        { "Restock list", Run("restock") },
+        { "Ask your other characters...", Run("ask") },
+        { "Craft requests", Run("request") },
+        { "Craft priority", Run("priority") },
+        { divider = true },
+        { "Profit calculator", Run("profit") },
+        { "What to craft next", Run("next") },
+        { "Session summary", Run("session") },
+    }
+    local here = {}
+    if mailboxOpen then
+        here[#here + 1] = { "Mail your other characters", Run("mail") }
+        here[#here + 1] = { "Take BarTab mail", Run("mail take") }
+    end
+    if bankWindowOpen then
+        here[#here + 1] = { "Take out what my bars need", Run("bank") }
+        here[#here + 1] = { "Put away what no bar needs", Run("bank put") }
+    end
+    if merchantOpen then
+        here[#here + 1] = { "Sell what I crafted", Run("sell") }
+    end
+    if #here > 0 then
+        entries[#entries + 1] = { divider = true }
+        for _, entry in ipairs(here) do entries[#entries + 1] = entry end
+    end
+    entries[#entries + 1] = { divider = true }
+    if RemovedBars and #RemovedBars() > 0 then
+        entries[#entries + 1] = { ("Recently removed bars (%d)..."):format(#RemovedBars()),
+            function() ShowRemovedMenu(owner) end }
+    end
+    entries[#entries + 1] = { "Settings", function() ToggleConfig() end }
+    ShowMenu(owner, "BarTab", entries)
 end
 
 UpdateMinimapButton = function()

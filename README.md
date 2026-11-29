@@ -107,7 +107,7 @@ A section only appears when it has something to show.
 1. Open a profession, select a recipe, and click the BarTab button next to the
    favorite star. Pick an ingredient.
 2. Or type `/bartab guide` for the full user's guide, or `/bartab help` for a quick guide (`/bartab help crafting`, `goals`, `profit`, `shopping`, `items`, `bars` for more).
-3. `/bartab config` (or the minimap button) opens the settings.
+3. `/bartab config` (or the minimap button) opens the settings. Right-click the minimap button for a menu of the guide and BarTab's windows: restock, asks, craft requests, priority, profit and more.
 
 ## Commands
 
@@ -117,7 +117,7 @@ unless another addon (such as an action bar addon) already uses it.
 | Command | What it does |
 | --- | --- |
 | `/bartab help [topic]` | Quick guide: an overview, then `crafting`, `goals`, `profit`, `shopping`, `items` or `bars` |
-| `/bartab guide [section]` | The user's guide: every feature, section by section (also the settings window's title bar, or right-click the minimap button) |
+| `/bartab guide [section]` | The user's guide: every feature, section by section (also the settings window's title bar, or the minimap button's right-click menu) |
 | `/bartab config` | Settings window |
 | `/bartab track <item> [max \| min-max]` | Track an item, e.g. `/bartab track Light Leather 20` |
 | Alt-Shift-click an item | Track it: works in bags, the bank, chat links and loot (not in the auction house window, where that click opens the item's listings). Fill-up items are added right away; for anything else, pick Item (Items section), Crafting material, or the open recipe if it uses the item, and set a goal. |

@@ -75,7 +75,7 @@ GUIDE_PAGES = {
             .. "Open a profession, select a recipe, and click the BarTab button beside the favorite star. Choose Track all ingredients, one of them under Track one ingredient, or Track with settings... to set the recipe up in one window. A bar appears, sized for one craft.\n\n"
             .. "You can also Alt-Shift-click any item (in your bags, the bank, chat links or loot) to track it, or type " .. C("/bartab track Light Leather 20") .. ".\n\n"
             .. H("Getting help") .. "\n\n"
-            .. C("/bartab help") .. " gives quick tips in chat; this guide has the details. Settings are in " .. C("/bartab config") .. ", the minimap button, or Options > AddOns > BarTab.",
+            .. C("/bartab help") .. " gives quick tips in chat; this guide has the details. Settings are in " .. C("/bartab config") .. ", the minimap button, or Options > AddOns > BarTab. Right-click the minimap button for a menu of the guide and BarTab's windows (restock, asks, craft requests, priority, profit and more).",
     },
     {
         title = "Reading a bar",
