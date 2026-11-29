@@ -13,7 +13,11 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.19: craft priority") .. "\n\n"
+        text = H("New in 1.60.1.20: craft requests and crafting stations") .. "\n\n"
+            .. B .. C("/bartab request") .. " lists what your other characters can craft; ask one to make something, and they get a bar for it and mail it when made. Each character shows what waits on them; hover a name for details.\n"
+            .. B .. "A bar gets a glowing gold border when a click would craft it where you stand, and names a missing station or tool (\"Anvil\") in red; the tooltip lists each requirement.\n"
+            .. B .. "Right-click the minimap button for a menu of BarTab's windows.\n\n"
+            .. H("New in 1.60.1.19: craft priority") .. "\n\n"
             .. B .. "Recipes sharing a material get it in priority order; tooltips show where each stands. Right-click a bar for More > Change priority, or " .. C("/bartab priority") .. " for the full list.\n"
             .. B .. "What a higher-priority recipe holds shows striped on the bar; right-click for \"Craft anyway\". \"Crafts you can make now go first\" is in Crafting settings.\n\n"
             .. H("New in 1.60.1.18: the restock window") .. "\n\n"
