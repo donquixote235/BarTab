@@ -1044,6 +1044,37 @@ if GameTooltip and GameTooltip.HookScript then
     pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
     pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self, "show") end)
 end
+-- Debug (craft log on): with the mouse over the minimap, note each visible
+-- tooltip-type frame once a second, to find the one the minimap uses.
+if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(1, function()
+        if not (settings and settings.debugCraft and _G.Minimap and _G.Minimap.IsMouseOver
+            and _G.Minimap:IsMouseOver() and EnumerateFrames) then return end
+        local found = {}
+        local frame = EnumerateFrames()
+        while frame do
+            local ok, kind = pcall(frame.GetObjectType, frame)
+            if ok and kind == "GameTooltip" and frame:IsShown() then
+                local name = frame.GetName and frame:GetName() or tostring(frame)
+                local first = frame.GetName and frame:GetName() and _G[frame:GetName() .. "TextLeft1"]
+                local text = first and first.GetText and first:GetText()
+                if not text and frame.GetRegions then
+                    for _, region in ipairs({ frame:GetRegions() }) do
+                        if region.GetText and region:GetText() and region:GetText() ~= "" then text = region:GetText() break end
+                    end
+                end
+                found[#found + 1] = tostring(name) .. "=" .. tostring(text):gsub("|", "||"):gsub("\n", " / ")
+            end
+            frame = EnumerateFrames(frame)
+        end
+        local line = "over the minimap, tooltips shown: " .. (#found > 0 and table.concat(found, "; ") or "none")
+        if line ~= lastMinimapTooltipLine then
+            lastMinimapTooltipLine = line
+            CraftLog(line)
+        end
+    end)
+end
+
 -- The minimap can change the text of a tooltip that's already showing.
 if hooksecurefunc and GameTooltip then
     pcall(hooksecurefunc, GameTooltip, "SetText", function(self)
