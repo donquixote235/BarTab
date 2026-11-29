@@ -343,11 +343,13 @@ overlayDriver:SetScript("OnUpdate", function(_, elapsed)
     overlayElapsed = overlayElapsed + elapsed
     if overlayElapsed < 0.1 then return end
     overlayElapsed = 0
+    local started = PerfStart()
     for _, bar in ipairs(bars) do
         if bar.useItemName or bar.useOverlay then
             SyncOverlay(bar)
         end
     end
+    PerfStop("item buttons", started)
 end)
 
 function HideAllOverlays()

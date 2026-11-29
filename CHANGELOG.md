@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.19
+
+- `/bartab debug perf` (Performance in the debug window) also times BarTab's other work: the checks it runs when your bags change, item tooltip lines, quest item buttons, the craft ticker and each event, with the slowest single call, and shows BarTab's memory use.
+
 ## 1.60.1.18
 
 - Restock window: `/bartab restock` (or "Restock list..." on the Crafting heading's right-click menu) opens a window of what your bars are short of, a line per item under each source, with Ask... beside your other characters and Search on auction house lines while the auction house is open. It updates as your bags change. The ask window opens beside it. `/bartab restock chat` prints it in chat as before. A recipe named like the item it makes (Bolt of Woolen Cloth) isn't named twice.

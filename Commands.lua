@@ -400,6 +400,7 @@ SlashCmdList.BARTAB = function(message)
             Safe("debug", DebugPerf)()
         elseif string.lower(args) == "perf reset" then
             perf.since, perf.updates, perf.ms, perf.redraws, perf.redrawMs, perf.collapses = GetTime(), 0, 0, 0, 0, 0
+            perf.handlers = {}
             Print("Counting from now.")
         elseif string.lower(args) == "recipes" then
             Safe("debug", DebugRecipeList)()
@@ -906,5 +907,17 @@ do
         end
         frame:Show()
         frame:Refresh()
+    end
+end
+
+-- Time the main event handler per event, for /bartab debug perf.
+do
+    local handler = events:GetScript("OnEvent")
+    if handler then
+        events:SetScript("OnEvent", function(self, event, ...)
+            local started = PerfStart()
+            handler(self, event, ...)
+            PerfStop("event " .. tostring(event), started)
+        end)
     end
 end

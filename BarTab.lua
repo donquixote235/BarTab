@@ -58,10 +58,36 @@ function ReportError(where, err)
     end
 end
 
--- Runs fn safely: an error is reported instead of passed on.
+-- /bartab debug perf: time spent in each kind of work, by name: count,
+-- total ms, slowest single call. (Bar refreshes and tracker redraws have
+-- their own counts in Tracker.lua.)
+perf = perf or {}
+perf.handlers = perf.handlers or {}
+
+function PerfStart()
+    return debugprofilestop and debugprofilestop() or nil
+end
+
+function PerfStop(name, started)
+    if not started then return end
+    local ms = debugprofilestop() - started
+    local entry = perf.handlers[name]
+    if not entry then
+        entry = { count = 0, ms = 0, max = 0 }
+        perf.handlers[name] = entry
+    end
+    entry.count = entry.count + 1
+    entry.ms = entry.ms + ms
+    if ms > entry.max then entry.max = ms end
+end
+
+-- Runs fn safely: an error is reported instead of passed on. Timed under
+-- its name for /bartab debug perf.
 function Safe(where, fn)
     return function(...)
+        local started = PerfStart()
         local ok, err = pcall(fn, ...)
+        PerfStop(where, started)
         if not ok then ReportError(where, err) end
     end
 end
@@ -886,11 +912,13 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
     and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
         if not IsItemTooltipWanted(tooltip) or type(data) ~= "table" then return end
+        local started = PerfStart()
         pcall(function()
             local name = data.id and GetItemNameByID(data.id)
             if not name and tooltip.GetItem then name = tooltip:GetItem() end
             AddItemTooltipLines(tooltip, name, tonumber(data.id))
         end)
+        PerfStop("item tooltip lines", started)
     end)
 else
     for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
@@ -898,7 +926,9 @@ else
             pcall(tooltip.HookScript, tooltip, "OnTooltipSetItem", function(self)
                 local name, link
                 if self.GetItem then name, link = self:GetItem() end
+                local started = PerfStart()
                 pcall(AddItemTooltipLines, self, name, link and tonumber(link:match("item:(%d+)")))
+                PerfStop("item tooltip lines", started)
             end)
         end
     end

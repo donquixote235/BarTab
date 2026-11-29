@@ -384,7 +384,11 @@ function CraftTick()
         end
     end
 end
-C_Timer.NewTicker(0.5, function() CraftTick() end)
+C_Timer.NewTicker(0.5, function()
+    local started = PerfStart()
+    CraftTick()
+    PerfStop("craft tick", started)
+end)
 
 -- Opens the profession window on the bar's recipe (Ctrl-click, or "Open
 -- recipe" on the right-click menu).

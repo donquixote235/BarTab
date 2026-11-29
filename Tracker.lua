@@ -1399,7 +1399,9 @@ collapseHooked = setmetatable({}, { __mode = "k" })
 collapseStates = setmetatable({}, { __mode = "k" })
 
 -- /bartab debug perf: how much work BarTab is doing.
-perf = { since = GetTime(), updates = 0, ms = 0, redraws = 0, redrawMs = 0, collapses = 0 }
+perf = perf or {}
+perf.since, perf.updates, perf.ms, perf.redraws, perf.redrawMs, perf.collapses = GetTime(), 0, 0, 0, 0, 0
+perf.handlers = perf.handlers or {}
 function PerfClock()
     return debugprofilestop and debugprofilestop() or nil
 end
@@ -2165,6 +2167,29 @@ function DebugPerf()
     Print(("In the last %.0f min: %d bar refreshes (%s, %.1f ms total, %.2f ms each); %d forced tracker redraws (%s, %.1f ms total); %d section collapses noticed."):format(
         minutes, perf.updates, Rate(perf.updates), perf.ms, perf.updates > 0 and perf.ms / perf.updates or 0,
         perf.redraws, Rate(perf.redraws), perf.redrawMs, perf.collapses))
+    -- Everything else, most time first; the slowest single call is what a
+    -- stutter would come from.
+    local list = {}
+    for name, entry in pairs(perf.handlers or {}) do list[#list + 1] = { name = name, entry = entry } end
+    table.sort(list, function(a, b) return a.entry.ms > b.entry.ms end)
+    local total = 0
+    for _, item in ipairs(list) do total = total + item.entry.ms end
+    if #list > 0 then
+        Print(("Other work: %.1f ms in all. Most time first (calls, total, slowest):"):format(total))
+        for i = 1, math.min(8, #list) do
+            local e = list[i].entry
+            DEFAULT_CHAT_FRAME:AddMessage(("  %s: %d, %.1f ms, %.1f ms"):format(list[i].name, e.count, e.ms, e.max))
+        end
+        local slowest = list[1]
+        for _, item in ipairs(list) do if item.entry.max > slowest.entry.max then slowest = item end end
+        DEFAULT_CHAT_FRAME:AddMessage(("  Slowest single call: %s, %.1f ms."):format(slowest.name, slowest.entry.max))
+    end
+    local getUsage = (C_AddOns and C_AddOns.GetAddOnMemoryUsage) or GetAddOnMemoryUsage
+    if UpdateAddOnMemoryUsage and getUsage then
+        UpdateAddOnMemoryUsage()
+        local ok, kb = pcall(getUsage, "BarTab")
+        if ok and kb then DEFAULT_CHAT_FRAME:AddMessage(("  BarTab's memory: %.1f MB."):format(kb / 1024)) end
+    end
     Print("Type /bartab debug perf reset to start counting again.")
 end
 
