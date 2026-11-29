@@ -1044,34 +1044,63 @@ if GameTooltip and GameTooltip.HookScript then
     pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
     pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self, "show") end)
 end
--- Debug (craft log on): with the mouse over the minimap, note each visible
--- tooltip-type frame once a second, to find the one the minimap uses.
+-- Debug (craft log on): twice a second, note every visible tooltip-type
+-- frame, and any visible text naming a vein or herb, with the frame that
+-- holds it, to find what the minimap uses for its node dots.
+local function FrameLabel(frame)
+    local parts = {}
+    for _ = 1, 4 do
+        if not frame then break end
+        local ok, name = pcall(frame.GetName, frame)
+        local okType, kind = pcall(frame.GetObjectType, frame)
+        parts[#parts + 1] = ((ok and name) or "?") .. "(" .. ((okType and kind) or "?") .. ")"
+        local okParent, parent = pcall(frame.GetParent, frame)
+        frame = okParent and parent or nil
+    end
+    return table.concat(parts, " < ")
+end
+local function NodeText(text)
+    if type(text) ~= "string" then return false end
+    return text:find("Vein") or text:find("Deposit") or (NodeDrops and NodeDrops(text) ~= nil)
+end
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(1, function()
-        if not (settings and settings.debugCraft and _G.Minimap and _G.Minimap.IsMouseOver
-            and _G.Minimap:IsMouseOver() and EnumerateFrames) then return end
-        local found = {}
-        local frame = EnumerateFrames()
-        while frame do
-            local ok, kind = pcall(frame.GetObjectType, frame)
-            if ok and kind == "GameTooltip" and frame:IsShown() then
-                local name = frame.GetName and frame:GetName() or tostring(frame)
-                local first = frame.GetName and frame:GetName() and _G[frame:GetName() .. "TextLeft1"]
-                local text = first and first.GetText and first:GetText()
-                if not text and frame.GetRegions then
-                    for _, region in ipairs({ frame:GetRegions() }) do
-                        if region.GetText and region:GetText() and region:GetText() ~= "" then text = region:GetText() break end
+    C_Timer.NewTicker(0.5, function()
+        if not (settings and settings.debugCraft and EnumerateFrames) then
+            finderAnnounced = nil
+            return
+        end
+        local ok, err = pcall(function()
+            if not finderAnnounced then
+                finderAnnounced = true
+                CraftLog("finder running")
+            end
+            local found = {}
+            local frame = EnumerateFrames()
+            while frame do
+                local okShown, shown = pcall(frame.IsVisible, frame)
+                if okShown and shown then
+                    local okType, kind = pcall(frame.GetObjectType, frame)
+                    if okType and kind == "GameTooltip" then
+                        local first = frame:GetName() and _G[frame:GetName() .. "TextLeft1"]
+                        found[#found + 1] = "tooltip " .. FrameLabel(frame) .. ": " .. tostring(first and first:GetText())
+                    end
+                    local okRegions, regions = pcall(function() return { frame:GetRegions() } end)
+                    for _, region in ipairs(okRegions and regions or {}) do
+                        local okText, text = pcall(function() return region.GetText and region:GetText() end)
+                        if okText and NodeText(text) and region.IsVisible and region:IsVisible() then
+                            found[#found + 1] = "text in " .. FrameLabel(frame) .. ": " .. text
+                        end
                     end
                 end
-                found[#found + 1] = tostring(name) .. "=" .. tostring(text):gsub("|", "||"):gsub("\n", " / ")
+                frame = EnumerateFrames(frame)
             end
-            frame = EnumerateFrames(frame)
-        end
-        local line = "over the minimap, tooltips shown: " .. (#found > 0 and table.concat(found, "; ") or "none")
-        if line ~= lastMinimapTooltipLine then
-            lastMinimapTooltipLine = line
-            CraftLog(line)
-        end
+            local line = #found > 0 and table.concat(found, " || "):gsub("|", "!"):gsub("\n", " / ") or "nothing"
+            if line ~= lastFinderLine then
+                lastFinderLine = line
+                CraftLog("finder: " .. line)
+            end
+        end)
+        if not ok then CraftLog("finder error: " .. tostring(err)) end
     end)
 end
 
