@@ -825,7 +825,9 @@ end
 
 -- withName: name the item on each line ("BarTab: Malachite 0/2 for ..."),
 -- for tooltips that cover several items (a gathering node).
-function AddItemTooltipLines(tooltip, itemName, itemID, withName)
+-- suffix (optional): function(item, short) returning more to add to a
+-- line, in gray (a node's drop chance).
+function AddItemTooltipLines(tooltip, itemName, itemID, withName, suffix)
     if settings.itemTooltips == false or not (itemName or itemID) then return end
     local wanted = itemName and string.lower(itemName)
     local list = {}
@@ -856,6 +858,10 @@ function AddItemTooltipLines(tooltip, itemName, itemID, withName)
         end
         local text = ("BarTab: %s%d/%d%s"):format(withName and (item.name .. " ") or "",
             math.min(count, item.goal), item.goal, target)
+        if suffix and not item.inactive then
+            local okMore, more = pcall(suffix, item, item.goal - count)
+            if okMore and more then text = text .. " |cff999999" .. more .. "|r" end
+        end
         if item.inactive then
             tooltip:AddLine(text .. " (inactive)", 0.6, 0.6, 0.6)
         elseif count >= item.goal then
@@ -948,24 +954,38 @@ end
 -- drops ("BarTab: 4/20 for Copper Bar"), or that none of them need it. The
 -- node's name is all the game gives, so veins come from a list of what each
 -- drops; an herb's node has the herb's name. Follows settings.itemTooltips.
-NODE_DROPS = {
-    ["Copper Vein"] = { "Copper Ore", "Rough Stone", "Malachite", "Tigerseye", "Shadowgem" },
-    ["Tin Vein"] = { "Tin Ore", "Coarse Stone", "Shadowgem", "Moss Agate", "Lesser Moonstone", "Jade" },
-    ["Silver Vein"] = { "Silver Ore", "Shadowgem", "Moss Agate", "Lesser Moonstone" },
-    ["Iron Deposit"] = { "Iron Ore", "Heavy Stone", "Jade", "Citrine", "Lesser Moonstone" },
-    ["Gold Vein"] = { "Gold Ore", "Jade", "Citrine", "Lesser Moonstone" },
-    ["Mithril Deposit"] = { "Mithril Ore", "Solid Stone", "Citrine", "Star Ruby", "Aquamarine", "Black Vitriol" },
-    ["Truesilver Deposit"] = { "Truesilver Ore", "Citrine", "Star Ruby", "Aquamarine" },
-    ["Small Thorium Vein"] = { "Thorium Ore", "Dense Stone", "Star Ruby", "Blue Sapphire", "Large Opal",
-        "Huge Emerald", "Azerothian Diamond" },
-    ["Rich Thorium Vein"] = { "Thorium Ore", "Dense Stone", "Star Ruby", "Blue Sapphire", "Large Opal",
-        "Huge Emerald", "Azerothian Diamond", "Arcane Crystal" },
-    ["Dark Iron Deposit"] = { "Dark Iron Ore", "Star Ruby", "Blue Sapphire", "Large Opal", "Huge Emerald",
-        "Azerothian Diamond", "Black Diamond" },
-    ["Incendicite Mineral Vein"] = { "Incendicite Ore" },
-    ["Lesser Bloodstone Deposit"] = { "Lesser Bloodstone Ore" },
-    ["Indurium Mineral Vein"] = { "Indurium Ore" },
+-- Chance per gather (percent) and average stack, from Wowhead's WoW Forever
+-- gathering counts (via timesaver.gg's mining guide), in order of chance.
+NODE_RATES = {
+    ["Copper Vein"] = { { "Copper Ore", 99 }, { "Rough Stone", 44, 1.5 }, { "Shadowgem", 1.0 },
+        { "Tigerseye", 1.0 }, { "Malachite", 1.0 }, { "Pyrite", 0.4 } },
+    ["Tin Vein"] = { { "Tin Ore", 100 }, { "Coarse Stone", 40, 1.5 }, { "Moss Agate", 1.2 }, { "Shadowgem", 1.2 },
+        { "Lesser Moonstone", 0.9 }, { "Jade", 0.3 } },
+    ["Silver Vein"] = { { "Silver Ore", 100 }, { "Moss Agate", 1.5 }, { "Shadowgem", 1.0 }, { "Lesser Moonstone", 0.9 } },
+    ["Iron Deposit"] = { { "Iron Ore", 100 }, { "Heavy Stone", 40, 2 }, { "Jade", 1.2 }, { "Lesser Moonstone", 0.9 },
+        { "Citrine", 0.7 }, { "Aquamarine", 0.2 } },
+    ["Gold Vein"] = { { "Gold Ore", 100 }, { "Jade", 1.1 }, { "Citrine", 1.0 }, { "Lesser Moonstone", 0.9 } },
+    ["Mithril Deposit"] = { { "Mithril Ore", 100 }, { "Solid Stone", 40, 2.5 }, { "Citrine", 1.0 },
+        { "Black Vitriol", 1.0 }, { "Aquamarine", 0.8 }, { "Star Ruby", 0.8 } },
+    ["Truesilver Deposit"] = { { "Truesilver Ore", 100 }, { "Aquamarine", 1.5 }, { "Citrine", 0.9 }, { "Star Ruby", 0.9 } },
+    ["Dark Iron Deposit"] = { { "Dark Iron Ore", 100 }, { "Black Vitriol", 0.9 }, { "Blood of the Mountain", 0.5 },
+        { "Black Diamond", 0.3 } },
+    ["Small Thorium Vein"] = { { "Thorium Ore", 100 }, { "Dense Stone", 40, 2 }, { "Black Vitriol", 1.0 },
+        { "Star Ruby", 0.8 }, { "Huge Emerald", 0.8 }, { "Blue Sapphire", 0.7 }, { "Large Opal", 0.7 },
+        { "Azerothian Diamond", 0.7 } },
+    ["Rich Thorium Vein"] = { { "Thorium Ore", 100 }, { "Dense Stone", 40, 2 }, { "Arcane Crystal", 2.9 },
+        { "Huge Emerald", 0.8 }, { "Large Opal", 0.8 }, { "Azerothian Diamond", 0.8 }, { "Star Ruby", 0.7 },
+        { "Blue Sapphire", 0.7 } },
+    ["Incendicite Mineral Vein"] = { { "Incendicite Ore", 100 } },
+    ["Lesser Bloodstone Deposit"] = { { "Lesser Bloodstone Ore", 100 } },
+    ["Indurium Mineral Vein"] = { { "Indurium Ore", 100 } },
 }
+-- What each vein drops, from the table above.
+NODE_DROPS = {}
+for node, rates in pairs(NODE_RATES) do
+    NODE_DROPS[node] = {}
+    for _, rate in ipairs(rates) do NODE_DROPS[node][#NODE_DROPS[node] + 1] = rate[1] end
+end
 HERB_NODES = {
     "Peacebloom", "Silverleaf", "Earthroot", "Mageroyal", "Briarthorn", "Stranglekelp", "Bruiseweed",
     "Wild Steelbloom", "Grave Moss", "Kingsblood", "Liferoot", "Fadeleaf", "Goldthorn", "Khadgar's Whisker",
@@ -1010,8 +1030,9 @@ function AddNodeTooltipLines(tooltip, how)
     if issecretvalue and issecretvalue(title) then return end
     if type(title) ~= "string" then return end
     -- The minimap's tooltip lists every node under the cursor, a line each.
-    local drops, seen = nil, {}
+    local drops, seen, nodeName = nil, {}, nil
     for line in title:gmatch("[^\n]+") do
+        if NodeDrops(line) and not nodeName then nodeName = PlainNodeName(line):gsub("^Ooze Covered ", "") end
         for _, drop in ipairs(NodeDrops(line) or {}) do
             if not seen[drop] then
                 seen[drop] = true
@@ -1022,9 +1043,12 @@ function AddNodeTooltipLines(tooltip, how)
     end
     if not drops then return end
     tooltip.bartabNodeDone = true
+    NoteNodeSeen(nodeName)
     local before = tooltip.NumLines and tooltip:NumLines() or 0
     for _, drop in ipairs(drops) do
-        AddItemTooltipLines(tooltip, drop, nil, true)
+        AddItemTooltipLines(tooltip, drop, nil, true, function(item, short)
+            return DropChanceText(nodeName, drop, short)
+        end)
     end
     local after = tooltip.NumLines and tooltip:NumLines() or 0
     if after == before then
@@ -1032,6 +1056,108 @@ function AddNodeTooltipLines(tooltip, how)
         tooltip:Show()
     end
 end
+
+-- Drop chances: your own, once you've gathered enough of that kind of node
+-- (settings.nodeStats[node] = { gathers, items = { [name] = { hits, qty } } },
+-- across your characters), else the published rate. "(~1%, ~200 more
+-- veins)" / "(2.7% of your 112 veins, ~75 more)"; nothing for what a node
+-- (nearly) always gives.
+NODE_STATS_ENOUGH = 20
+NODE_HITS_ENOUGH = 5
+function DropChanceText(node, drop, short)
+    if not node then return nil end
+    local published
+    for _, rate in ipairs(NODE_RATES[node] or {}) do
+        if rate[1] == drop then published = rate end
+    end
+    local stats = settings.nodeStats and settings.nodeStats[node]
+    local word = NODE_RATES[node] and "veins" or "herbs"
+    local chance, perNode, own
+    local got = stats and stats.items[drop] or { hits = 0, qty = 0 }
+    -- Your own rate once it means something: enough nodes, and (for what
+    -- the published table has) at least NODE_HITS_ENOUGH of the drop.
+    if stats and stats.gathers >= NODE_STATS_ENOUGH and (got.hits >= NODE_HITS_ENOUGH or not published) then
+        chance, perNode, own = got.hits / stats.gathers * 100, got.qty / stats.gathers, true
+    elseif published then
+        chance, perNode = published[2], published[2] / 100 * (published[3] or 1)
+    elseif stats and stats.gathers > 0 then
+        return ("(%d in your %d %s so far)"):format(got.qty, stats.gathers, word)
+    else
+        return nil
+    end
+    if chance >= 95 then return nil end
+    local function Percent(value)
+        if value >= 10 then return ("%d%%"):format(math.floor(value + 0.5)) end
+        return (("%.1f%%"):format(value):gsub("%.0%%", "%%"))
+    end
+    local text = own and (Percent(chance) .. " of your " .. stats.gathers .. " " .. word) or ("~" .. Percent(chance))
+    if short and short > 0 then
+        if perNode > 0 then
+            text = text .. (", ~%d more%s"):format(math.ceil(short / perNode), own and "" or (" " .. word))
+        else
+            text = text .. ", none yet"
+        end
+    end
+    -- The published rate, with what you've found so far.
+    if not own and stats and stats.gathers > 0 then
+        text = text .. ("; %d in your %d"):format(got.qty, stats.gathers)
+    end
+    return "(" .. text .. ")"
+end
+
+-- Which node you're gathering: the one you last hovered, or your gathering
+-- cast's target; what it gave is counted when its loot window opens.
+lastNode, lastNodeTime = nil, 0
+function NoteNodeSeen(name)
+    if not name then return end
+    lastNode, lastNodeTime = name, GetTime and GetTime() or 0
+end
+
+function RecordNodeLoot()
+    if not lastNode or not GetNumLootItems then return end
+    local now = GetTime and GetTime() or 0
+    if now - lastNodeTime > 30 then return end
+    -- Only a node's loot, not a mob's. (Each hover or gathering cast counts
+    -- once: lastNode is cleared below, so a vein mined twice counts twice.)
+    local guid = GetLootSourceInfo and GetLootSourceInfo(1)
+    if issecretvalue and issecretvalue(guid) then guid = nil end
+    if type(guid) == "string" and not guid:find("^GameObject") then return end
+    local items = {}
+    for slot = 1, GetNumLootItems() do
+        local _, name, quantity = GetLootSlotInfo(slot)
+        if issecretvalue and (issecretvalue(name) or issecretvalue(quantity)) then return end
+        if type(name) == "string" and name ~= "" then
+            items[name] = (items[name] or 0) + (tonumber(quantity) or 1)
+        end
+    end
+    if not next(items) then return end
+    settings.nodeStats = settings.nodeStats or {}
+    local stats = settings.nodeStats[lastNode] or { gathers = 0, items = {} }
+    settings.nodeStats[lastNode] = stats
+    stats.gathers = stats.gathers + 1
+    for name, quantity in pairs(items) do
+        local got = stats.items[name] or { hits = 0, qty = 0 }
+        got.hits, got.qty = got.hits + 1, got.qty + quantity
+        stats.items[name] = got
+    end
+    if CraftLog then CraftLog("node loot: " .. lastNode .. " #" .. stats.gathers) end
+    -- One gather per hover or cast (a vein mined again counts again).
+    lastNode = nil
+end
+
+nodeWatcher = CreateFrame("Frame")
+nodeWatcher:RegisterEvent("LOOT_OPENED")
+pcall(nodeWatcher.RegisterEvent, nodeWatcher, "UNIT_SPELLCAST_SENT")
+nodeWatcher:SetScript("OnEvent", function(_, event, unit, target)
+    if event == "LOOT_OPENED" then
+        Safe("node loot", RecordNodeLoot)()
+    elseif event == "UNIT_SPELLCAST_SENT" and unit == "player" then
+        if issecretvalue and issecretvalue(target) then return end
+        if type(target) == "string" and NodeDrops(target) then
+            NoteNodeSeen((PlainNodeName(target):gsub("^Ooze Covered ", "")))
+        end
+    end
+end)
 
 if GameTooltip and GameTooltip.HookScript then
     pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
