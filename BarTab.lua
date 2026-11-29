@@ -1000,6 +1000,7 @@ function AddNodeTooltipLines(tooltip, how)
         local owner = tooltip and tooltip.GetOwner and tooltip:GetOwner()
         local first = tooltip and tooltip.GetName and tooltip:GetName() and _G[tooltip:GetName() .. "TextLeft1"]
         local text = first and first.GetText and first:GetText()
+        if issecretvalue and issecretvalue(text) then text = "(secret)" end
         CraftLog(("tooltip %s via %s, owner %s: %s"):format(tostring(tooltip and tooltip.GetName and tooltip:GetName()),
             tostring(how), tostring(owner and owner.GetName and owner:GetName()),
             tostring(text):gsub("|", "||"):gsub("\n", " / ")))
@@ -1011,6 +1012,7 @@ function AddNodeTooltipLines(tooltip, how)
     if tooltip.GetItem and tooltip:GetItem() then return end
     local first = tooltip.GetName and tooltip:GetName() and _G[tooltip:GetName() .. "TextLeft1"]
     local title = first and first.GetText and first:GetText()
+    if issecretvalue and issecretvalue(title) then return end
     if type(title) ~= "string" then return end
     -- The minimap's tooltip lists every node under the cursor, a line each.
     local drops, seen = nil, {}
@@ -1082,12 +1084,19 @@ if C_Timer and C_Timer.NewTicker then
                     local okType, kind = pcall(frame.GetObjectType, frame)
                     if okType and kind == "GameTooltip" then
                         local first = frame:GetName() and _G[frame:GetName() .. "TextLeft1"]
-                        found[#found + 1] = "tooltip " .. FrameLabel(frame) .. ": " .. tostring(first and first:GetText())
+                        local title = first and first:GetText()
+                        if issecretvalue and issecretvalue(title) then title = "(secret)" end
+                        found[#found + 1] = "tooltip " .. FrameLabel(frame) .. ": " .. tostring(title)
                     end
                     local okRegions, regions = pcall(function() return { frame:GetRegions() } end)
                     for _, region in ipairs(okRegions and regions or {}) do
                         local okText, text = pcall(function() return region.GetText and region:GetText() end)
-                        if okText and NodeText(text) and region.IsVisible and region:IsVisible() then
+                        if okText and issecretvalue and issecretvalue(text) then
+                            -- Text the game won't let addons read: note where.
+                            if region.IsVisible and region:IsVisible() then
+                                found[#found + 1] = "secret text in " .. FrameLabel(frame)
+                            end
+                        elseif okText and NodeText(text) and region.IsVisible and region:IsVisible() then
                             found[#found + 1] = "text in " .. FrameLabel(frame) .. ": " .. text
                         end
                     end
