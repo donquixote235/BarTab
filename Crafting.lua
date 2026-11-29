@@ -8968,11 +8968,16 @@ function CraftRequestsFor(crafter)
     return settings.craftRequests[crafter]
 end
 
+-- From the item's data, or failing that its tooltip ("Binds when picked up").
 function ItemBindsOnPickup(itemID)
+    if not itemID then return false end
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    if not (getInfo and itemID) then return false end
-    local results = { pcall(getInfo, itemID) }
-    return results[1] and results[15] == 1 or false
+    if getInfo then
+        local results = { pcall(getInfo, itemID) }
+        if results[1] and results[15] == 1 then return true end
+    end
+    local ok, facts = pcall(ItemTooltipFacts, itemID)
+    return ok and facts and facts.bop or false
 end
 
 -- Recipes a character knows that make something: { { itemID, entry } }, sorted.
@@ -9028,11 +9033,21 @@ local function IsRed(r, g, b)
     return r and g and b and r > 0.9 and g < 0.3 and b < 0.3
 end
 
-function UsableByMe(itemID)
+-- What an item's tooltip says that matters here: usable (nothing in red)
+-- and soulbound on pickup ("Binds when picked up"). nil while it isn't
+-- loaded. Remembered per item until your level changes.
+function ItemTooltipFacts(itemID)
     local level = UnitLevel and UnitLevel("player") or 0
     if usableCache.level ~= level then usableCache = { level = level, items = {} } end
     if usableCache.items[itemID] ~= nil then return usableCache.items[itemID] end
-    local result, known = true, false
+    local facts, known = { usable = true, bop = false }, false
+    local bopText = string.lower(_G.ITEM_BIND_ON_PICKUP or "Binds when picked up")
+    local function Line(text, r, g, b)
+        if not text or text == "" then return end
+        known = true
+        if IsRed(r, g, b) then facts.usable = false end
+        if string.lower(text) == bopText then facts.bop = true end
+    end
     local surface = TooltipUtil and TooltipUtil.SurfaceArgs
     local getter = C_TooltipInfo and (C_TooltipInfo.GetItemByID or C_TooltipInfo.GetHyperlink)
     if getter then
@@ -9042,15 +9057,15 @@ function UsableByMe(itemID)
             if surface then pcall(surface, data) end
             for _, line in ipairs(data.lines or {}) do
                 if surface and not line.leftText then pcall(surface, line) end
-                if line.leftText and line.leftText ~= "" then known = true end
-                for _, color in ipairs({ line.leftColor, line.rightColor }) do
-                    if type(color) == "table" and IsRed(color.r, color.g, color.b) then result = false end
-                end
+                local lc, rc = type(line.leftColor) == "table" and line.leftColor or {},
+                    type(line.rightColor) == "table" and line.rightColor or {}
+                Line(line.leftText, lc.r, lc.g, lc.b)
+                Line(line.rightText, rc.r, rc.g, rc.b)
             end
         end
     end
     if not known then
-        -- No tooltip data: a hidden tooltip, reading each line's color.
+        -- No tooltip data: a hidden tooltip, reading each line and its color.
         local tip = GetScanTooltip and GetScanTooltip()
         if tip and tip.SetHyperlink then
             tip:SetOwner(_G.WorldFrame or UIParent, "ANCHOR_NONE")
@@ -9059,10 +9074,7 @@ function UsableByMe(itemID)
                 for i = 1, (tip.NumLines and tip:NumLines()) or 0 do
                     for _, side in ipairs({ "Left", "Right" }) do
                         local text = _G["BarTabScanTooltipText" .. side .. i]
-                        if text and text.GetText and text:GetText() and text:GetText() ~= "" then
-                            known = true
-                            if IsRed(text:GetTextColor()) then result = false end
-                        end
+                        if text and text.GetText then Line(text:GetText(), text:GetTextColor()) end
                     end
                 end
             end
@@ -9070,10 +9082,15 @@ function UsableByMe(itemID)
     end
     if not known then
         if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
-        return true -- not remembered: ask again once it's loaded
+        return nil -- not remembered: ask again once it's loaded
     end
-    usableCache.items[itemID] = result
-    return result
+    usableCache.items[itemID] = facts
+    return facts
+end
+
+function UsableByMe(itemID)
+    local facts = ItemTooltipFacts(itemID)
+    return not facts or facts.usable
 end
 
 function AddCraftRequest(crafter, itemID, count)
@@ -9410,15 +9427,16 @@ function DrawRequestWindow()
     local lines = {}
     if frame.crafter then
         local list = CraftableBy(frame.crafter, frame.search:GetText(), frame.profession)
-        -- "Usable by me": only what the character you're on could use.
-        if settings.requestUsableOnly then
-            local kept = {}
-            for _, craft in ipairs(list) do
-                local ok, usable = pcall(UsableByMe, craft.itemID)
-                if not ok or usable then kept[#kept + 1] = craft end
-            end
-            list = kept
+        -- Soulbound on pickup can't be mailed: left out. "Usable by me":
+        -- only what the character you're on could use.
+        local kept = {}
+        for _, craft in ipairs(list) do
+            local okBop, bop = pcall(ItemBindsOnPickup, craft.itemID)
+            local okUse, usable = true, true
+            if settings.requestUsableOnly then okUse, usable = pcall(UsableByMe, craft.itemID) end
+            if not (okBop and bop) and (not okUse or usable) then kept[#kept + 1] = craft end
         end
+        list = kept
         -- Sections as in the profession window: a heading per category (per
         -- profession on the All tab), click to collapse. Searching opens them.
         frame.collapsed = frame.collapsed or {}
@@ -9445,8 +9463,7 @@ function DrawRequestWindow()
             if searching or not frame.collapsed[key] then
                 local okMark, marked = pcall(MarkWithColor, craft.name, craft.color)
                 all[#all + 1] = { itemID = craft.itemID,
-                    text = (okMark and marked or craft.name)
-                        .. (ItemBindsOnPickup(craft.itemID) and "  |cffff8040(binds when picked up)|r" or ""),
+                    text = okMark and marked or craft.name,
                     button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
             end
         end
