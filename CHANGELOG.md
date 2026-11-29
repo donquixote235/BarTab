@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.22
+
+- Gathering node tooltips name the item on each line ("BarTab: Malachite 0/2 for Gemmed Copper Boots"), since a vein can drop several things a bar uses.
+
 ## 1.60.1.21
 
 - Gathering nodes: hovering an ore vein or herb in the world adds BarTab lines for what it drops ("BarTab: 4/20 for Copper Bar" on a Copper Vein, counting its stone and gems too), or "BarTab: none of your bars need this". Follows the item tooltip setting.

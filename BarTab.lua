@@ -823,7 +823,9 @@ end
 -- vendors, chat links, profession reagents), adds a line per bar that counts
 -- it: "BarTab: 4/5 for Hillman's Cloak". settings.itemTooltips (on by default).
 
-function AddItemTooltipLines(tooltip, itemName, itemID)
+-- withName: name the item on each line ("BarTab: Malachite 0/2 for ..."),
+-- for tooltips that cover several items (a gathering node).
+function AddItemTooltipLines(tooltip, itemName, itemID, withName)
     if settings.itemTooltips == false or not (itemName or itemID) then return end
     local wanted = itemName and string.lower(itemName)
     local list = {}
@@ -852,7 +854,8 @@ function AddItemTooltipLines(tooltip, itemName, itemID)
         else
             target = ""
         end
-        local text = ("BarTab: %d/%d%s"):format(math.min(count, item.goal), item.goal, target)
+        local text = ("BarTab: %s%d/%d%s"):format(withName and (item.name .. " ") or "",
+            math.min(count, item.goal), item.goal, target)
         if item.inactive then
             tooltip:AddLine(text .. " (inactive)", 0.6, 0.6, 0.6)
         elseif count >= item.goal then
@@ -1021,7 +1024,7 @@ function AddNodeTooltipLines(tooltip, how)
     tooltip.bartabNodeDone = true
     local before = tooltip.NumLines and tooltip:NumLines() or 0
     for _, drop in ipairs(drops) do
-        AddItemTooltipLines(tooltip, drop, nil)
+        AddItemTooltipLines(tooltip, drop, nil, true)
     end
     local after = tooltip.NumLines and tooltip:NumLines() or 0
     if after == before then
