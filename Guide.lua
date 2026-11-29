@@ -91,7 +91,7 @@ GUIDE_PAGES = {
             .. B .. "\"Make until I have...\" bars count what the recipe makes instead, with a lighter stretch for what your materials would make.\n\n"
             .. H("The tooltip") .. "\n\n"
             .. "Hover a bar for the recipe's whole shopping list, your bank and alt counts, what you've gained this session and how fast, how long the crafts will take, and what each click will do.\n\n"
-            .. "Hovering an item you track anywhere in the game adds a line like " .. C("BarTab: 4/5 for Hillman's Cloak") .. ". Hovering an ore vein or herb in the world does the same for what it drops, or says none of your bars need it.",
+            .. "Hovering an item you track anywhere in the game adds a line like " .. C("BarTab: 4/5 for Hillman's Cloak") .. ". Hovering an ore vein or herb in the world, or its dot on the minimap, does the same for what it drops, or says none of your bars need it.",
     },
     {
         title = "Crafting from bars",

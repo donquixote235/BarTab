@@ -972,10 +972,18 @@ HERB_NODES = {
 -- Herbs that also give another (Swiftthistle from Mageroyal and Briarthorn).
 HERB_EXTRA = { ["Mageroyal"] = { "Swiftthistle" }, ["Briarthorn"] = { "Swiftthistle" } }
 
+-- A name off a tooltip, plain: no icons, colors or the minimap's up and
+-- down arrows ("▲ Copper Vein").
+function PlainNodeName(text)
+    text = text:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    text = text:gsub("^[^%a]+", ""):gsub("[^%a']+$", "")
+    return text
+end
+
 -- What a node drops, by the name on its tooltip (nil: not a known node).
 function NodeDrops(name)
     if type(name) ~= "string" or name == "" then return nil end
-    local base = name:gsub("^Ooze Covered ", "")
+    local base = PlainNodeName(name):gsub("^Ooze Covered ", "")
     if NODE_DROPS[base] then return NODE_DROPS[base] end
     for _, herb in ipairs(HERB_NODES) do
         if herb == base then
@@ -994,8 +1002,23 @@ function AddNodeTooltipLines(tooltip)
     if tooltip.GetUnit and tooltip:GetUnit() then return end
     if tooltip.GetItem and tooltip:GetItem() then return end
     local title = _G.GameTooltipTextLeft1 and _G.GameTooltipTextLeft1:GetText()
-    local drops = NodeDrops(title)
-    if not drops then return end
+    if type(title) ~= "string" then return end
+    -- The minimap's tooltip lists every node under the cursor, a line each.
+    local drops, seen = nil, {}
+    for line in title:gmatch("[^\n]+") do
+        for _, drop in ipairs(NodeDrops(line) or {}) do
+            if not seen[drop] then
+                seen[drop] = true
+                drops = drops or {}
+                drops[#drops + 1] = drop
+            end
+        end
+    end
+    if not drops then
+        local owner = tooltip.GetOwner and tooltip:GetOwner()
+        if owner and owner == _G.Minimap and CraftLog then CraftLog("minimap tooltip, no node: " .. title:gsub("|", "||")) end
+        return
+    end
     tooltip.bartabNodeDone = true
     local before = tooltip.NumLines and tooltip:NumLines() or 0
     for _, drop in ipairs(drops) do
