@@ -1037,7 +1037,7 @@ end
 
 -- A soft gold glow just outside the bar, gently pulsing: a click would craft
 -- it right here (settings.readyGlow, on by default).
-READY_GLOW_SIZE = 5
+READY_GLOW_SIZE = 7
 function SetReadyGlow(bar, on)
     if not on then
         if bar.readyGlow then bar.readyGlow:Hide() end
@@ -1075,12 +1075,36 @@ function SetReadyGlow(bar, on)
         local right = Edge("HORIZONTAL", 0.8, 0)
         right:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
         right:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", size, 0)
+        -- A solid bright border hugging the bar, and a thin dark line around
+        -- it, so it shows against light ground as well as dark.
+        local function Ring(inset, thickness, cr, cg, cb, ca, layer, sublevel)
+            local function Strip()
+                local texture = glow:CreateTexture(nil, layer, nil, sublevel)
+                texture:SetColorTexture(cr, cg, cb, ca)
+                return texture
+            end
+            local outer, inner = inset + thickness, inset
+            local t = Strip()
+            t:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -outer, inner)
+            t:SetPoint("TOPRIGHT", bar, "TOPRIGHT", outer, outer)
+            local b = Strip()
+            b:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -outer, -inner)
+            b:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", outer, -outer)
+            local l = Strip()
+            l:SetPoint("TOPRIGHT", bar, "TOPLEFT", -inner, inner)
+            l:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -outer, -inner)
+            local rt = Strip()
+            rt:SetPoint("TOPLEFT", bar, "TOPRIGHT", inner, inner)
+            rt:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", outer, -inner)
+        end
+        Ring(2, 1, 0, 0, 0, 0.85, "BORDER", 0)
+        Ring(0, 2, 1, 0.9, 0.35, 1, "BORDER", 1)
         local pulse = glow.CreateAnimationGroup and glow:CreateAnimationGroup()
         local fade = pulse and pulse:CreateAnimation("Alpha")
         if fade then
             pulse:SetLooping("BOUNCE")
             fade:SetFromAlpha(1)
-            fade:SetToAlpha(0.35)
+            fade:SetToAlpha(0.6)
             fade:SetDuration(1.2)
             if fade.SetSmoothing then fade:SetSmoothing("IN_OUT") end
             glow.pulse = pulse
