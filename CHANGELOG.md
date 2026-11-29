@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.20
+
+- Recipe bars show what you can make first: the lighter stretch (as on ingredient bars) for ingredients you could make from what you carry (Blackmouth Oil from your Oily Blackmouth for a Swim Speed Potion), and "Crafts: 0 (+1)" for crafts you could make by making materials first. The tooltip says so; clicking the bar does it.
+
 ## 1.60.1.19
 
 - Craft priority: recipe tooltips say where a recipe stands ("Priority: 3rd of 5 tracked crafts"), the order shared materials go in, across sections. A bar's right-click menu has More > Change priority: Top, Up one, Down one, Bottom and Show the full list..., a window of every tracked craft in order with its profession, whether you can craft it now, and Up and Down buttons (also "Craft priority..." on the Crafting heading's right-click menu, or `/bartab priority`).

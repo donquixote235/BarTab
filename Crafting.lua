@@ -6998,6 +6998,11 @@ function AddRecipeBarTooltip(item)
     if craftable then
         GameTooltip:AddDoubleLine("You can craft now", tostring(craftable), 0.9, 0.9, 0.9, 1, 1, 1)
     end
+    local okExtra, extra = pcall(RecipeExtraCrafts, item)
+    if okExtra and extra then
+        GameTooltip:AddLine(("You can make %d more by making materials first; clicking the bar does that."):format(extra),
+            0.6, 0.85, 1, true)
+    end
     if craftable and craftable < 1 then
         local why = MissingMaterialsText(item.forRecipe)
         if why then GameTooltip:AddLine(why, 1, 0.5, 0.25, true) end

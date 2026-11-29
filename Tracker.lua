@@ -693,12 +693,77 @@ makeableCache = nil
 makeableReady = {} -- itemKey -> whether you could make the rest, for the alert
 MAKEABLE_ALPHA = 0.75
 
+-- How many of an item you could make with what you carry, up to short
+-- (one of your recipes, several steps deep).
+function MakeableOf(itemID, name, short, profession)
+    local producer = ProducerFor(itemID, name)
+    if not producer or short <= 0 then return 0 end
+    local qty = math.max(1, producer.qty or 1)
+    local otherProfession = profession and producer.profession
+        and string.lower(profession) ~= string.lower(producer.profession)
+    if otherProfession and not settings.chainOtherProfessions then return 0 end
+    local function Can(n)
+        return ChainFeasible(producer.recipeID, n, {}, 0, { [producer.recipeID] = true }, {},
+            producer.profession or profession)
+    end
+    local low, high = 0, math.min(math.ceil(short / qty), CHAIN_MOST)
+    while low < high do
+        local mid = math.floor((low + high + 1) / 2)
+        if Can(mid) then low = mid else high = mid - 1 end
+    end
+    return math.min(short, low * qty)
+end
+
+-- A recipe bar: what you could make of each ingredient it's short of
+-- (the Blackmouth Oil from your Oily Blackmouth), in material units.
+function RecipeMakeableUnits(item)
+    local units = 0
+    local ids, profession = {}, nil
+    for _, reagent in ipairs(GetRecipeReagents(item.forRecipe) or {}) do
+        ids[string.lower(reagent.name)] = reagent.itemID
+    end
+    for _, key in ipairs(item.recipes or {}) do
+        local bar = trackedItems[key]
+        if bar and bar.profession then profession = bar.profession break end
+    end
+    for _, row in ipairs((RecipeBarRows(item))) do
+        local short = row.goal - math.min(row.count, row.goal)
+        if not row.vendor and short > 0 then
+            units = units + MakeableOf(ids[string.lower(row.name)], row.name, short, profession)
+        end
+    end
+    return units
+end
+
+-- A recipe bar: crafts you could make by making materials first, beyond
+-- what you can craft now (nil if none).
+function RecipeExtraCrafts(item)
+    makeableCache = makeableCache or {}
+    local key = "extra:" .. tostring(item.forRecipe)
+    if makeableCache[key] ~= nil then return makeableCache[key] or nil end
+    local real = item.recipes and trackedItems[item.recipes[1]]
+    local extra = false
+    if real and real.recipeID then
+        local _, _, _, planned = RecipeBarCounts(item)
+        local ok, plan = pcall(PlanChain, real, math.max(1, planned or 1), true)
+        local now = GetCraftableCount(item.forRecipe) or 0
+        if ok and plan and plan.crafts > now then extra = plan.crafts - now end
+    end
+    makeableCache[key] = extra
+    return extra or nil
+end
+
 function MakeableCount(item, count)
     if item.container or IsOutputBar(item) then return 0 end
     local short = (item.goal or 0) - count
     if short <= 0 then return 0 end
     makeableCache = makeableCache or {}
     if makeableCache[item] then return makeableCache[item] end
+    if item.recBar then
+        local ok, units = pcall(RecipeMakeableUnits, item)
+        makeableCache[item] = math.min(short, ok and units or 0)
+        return makeableCache[item]
+    end
     local result, producer = 0, ProducerFor(ItemIDFor(item), item.name)
     if producer then
         local qty = math.max(1, producer.qty or 1)
@@ -726,7 +791,7 @@ end
 -- rest of the bar.
 function UpdateMakeable(bar, item, count, itemKey)
     local makeable = 0
-    if item.recipeID or ProducerFor(ItemIDFor(item), item.name) then
+    if item.recipeID or item.recBar or ProducerFor(ItemIDFor(item), item.name) then
         local ok, value = pcall(MakeableCount, item, count)
         makeable = ok and value or 0
     end
@@ -876,6 +941,11 @@ function RefreshBar(bar, item, includeName)
     end
     if craftable then
         craftText = " | Crafts: " .. craftable
+        -- More after making a material first (chain crafting does it).
+        if item.recBar then
+            local ok, extra = pcall(RecipeExtraCrafts, item)
+            if ok and extra then craftText = craftText .. " (+" .. extra .. ")" end
+        end
     end
     UpdateSegments(bar, item, count, craftable)
     UpdateMakeable(bar, item, count, bar.itemKey)
