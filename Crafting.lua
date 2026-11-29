@@ -413,6 +413,11 @@ function CraftState(item)
     -- lit the fire). A quiet ping, if wanted (settings.stationSound).
     local wasBlocked = stationBlocked[real.recipeID]
     stationBlocked[real.recipeID] = (state and not state.ready) and true or nil
+    if (wasBlocked and true or nil) ~= stationBlocked[real.recipeID] then
+        CraftLog(("station %s: %s"):format(tostring(real.recipeID),
+            stationBlocked[real.recipeID] and ("blocked by " .. table.concat(state.unmet, ", "))
+            or (state and "ready" or "nothing to make")))
+    end
     if state and state.ready and wasBlocked then PlayStationSound() end
     makeableCache[key] = state
     return state or nil
@@ -495,12 +500,15 @@ end
 STATION_SOUND = 3175 -- the map ping: soft and short
 lastStationSound = 0
 function PlayStationSound(force)
-    if not force and not settings.stationSound then return end
+    if not force and not settings.stationSound then CraftLog("station ping: setting off") return end
     if not PlaySound then return end
     local now = GetTime and GetTime() or 0
-    if not force and now - lastStationSound < 10 then return end
+    if not force and now - lastStationSound < 10 then CraftLog("station ping: too soon") return end
     lastStationSound = now
-    pcall(PlaySound, (SOUNDKIT and SOUNDKIT.MAP_PING) or STATION_SOUND, "SFX")
+    local sound = (SOUNDKIT and SOUNDKIT.MAP_PING) or STATION_SOUND
+    local ok, willPlay = pcall(PlaySound, sound, "SFX")
+    CraftLog(("station ping: sound %s, %s"):format(tostring(sound),
+        ok and ("will play " .. tostring(willPlay)) or ("error " .. tostring(willPlay))))
 end
 
 function StartRequirementWatch()
