@@ -278,59 +278,64 @@ function GetSegment(bar, index)
     return segment
 end
 
--- Faint diagonal stripes over a stretch of a bar: materials you have that
--- recipes higher in priority hold. Drawn in the bar itself, under its text:
--- a gray stretch, and short lines tilted 45 degrees, each sized to fit the
--- bar's height so none spills over (no lines where they'd cross an end).
-HELD_FILL = { 0.5, 0.5, 0.55 }
-HELD_FILL_ALPHA = 0.45
-HELD_LINE_ALPHA = 0.16
-HELD_LINE_GAP = 7
-function ShowHatch(bar, from, to)
+-- Diagonal stripes over a stretch of a bar: materials you have that
+-- recipes higher in priority hold. The stretch keeps the color it would
+-- have (blue if the recipe could craft with them, orange if not), with
+-- darker stripes over it, edge to edge, clipped to the stretch. The bar's
+-- text moves to a layer above, so the stripes never cover it.
+HELD_LINE_COLOR = { 0, 0, 0, 0.35 }
+HELD_LINE_GAP = 6
+function ShowHatch(bar, from, to, color)
+    if not bar.textLayer and bar.text and bar.text.SetParent then
+        bar.textLayer = CreateFrame("Frame", nil, bar)
+        bar.textLayer:SetAllPoints(bar)
+        bar.textLayer:SetFrameLevel(bar:GetFrameLevel() + 3)
+        bar.text:SetParent(bar.textLayer)
+    end
     local hatch = bar.hatch
     if not hatch then
-        hatch = { lines = {} }
-        hatch.base = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+        hatch = CreateFrame("Frame", nil, bar)
+        hatch:SetFrameLevel(bar:GetFrameLevel() + 1)
+        if hatch.SetClipsChildren then hatch:SetClipsChildren(true) end
+        hatch.base = hatch:CreateTexture(nil, "ARTWORK", nil, 1)
+        hatch.base:SetAllPoints(hatch)
         hatch.base:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        hatch.base:SetVertexColor(HELD_FILL[1], HELD_FILL[2], HELD_FILL[3])
-        hatch.base:SetAlpha(HELD_FILL_ALPHA)
+        hatch.lines = {}
         bar.hatch = hatch
     end
-    hatch.base:ClearAllPoints()
-    hatch.base:SetPoint("TOPLEFT", bar, "TOPLEFT", from, 0)
-    hatch.base:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", from, 0)
-    hatch.base:SetWidth(math.max(1, to - from))
-    hatch.base:Show()
+    hatch.base:SetVertexColor(color[1], color[2], color[3])
+    hatch:ClearAllPoints()
+    hatch:SetPoint("TOPLEFT", bar, "TOPLEFT", from, 0)
+    hatch:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", from, 0)
+    hatch:SetWidth(math.max(1, to - from))
     local height = bar:GetHeight() or 12
     local count = 0
-    local canRotate = hatch.base.SetRotation ~= nil
-    if canRotate then
-        -- A line's tilted box is about as wide as the bar is tall.
-        local x = from + height / 2 + 1
-        while x + height / 2 <= to do
+    -- Only with clipping (and rotation): without it the lines would spill
+    -- over the bar, so the stretch is just its color.
+    if hatch.SetClipsChildren and hatch.base.SetRotation then
+        local x = -height
+        while x <= (to - from) + height do
             count = count + 1
             local line = hatch.lines[count]
             if not line then
-                line = bar:CreateTexture(nil, "ARTWORK", nil, 4)
-                line:SetColorTexture(1, 1, 1, HELD_LINE_ALPHA)
+                line = hatch:CreateTexture(nil, "ARTWORK", nil, 2)
+                line:SetColorTexture(HELD_LINE_COLOR[1], HELD_LINE_COLOR[2], HELD_LINE_COLOR[3], HELD_LINE_COLOR[4])
                 line:SetRotation(math.rad(45))
                 hatch.lines[count] = line
             end
-            line:SetSize(1.5, height * 1.3)
+            line:SetSize(2, height * 2.2)
             line:ClearAllPoints()
-            line:SetPoint("CENTER", bar, "LEFT", x, 0)
+            line:SetPoint("CENTER", hatch, "LEFT", x, 0)
             line:Show()
             x = x + HELD_LINE_GAP
         end
     end
     for i = count + 1, #hatch.lines do hatch.lines[i]:Hide() end
+    hatch:Show()
 end
 
 function HideHatch(bar)
-    local hatch = bar.hatch
-    if not hatch then return end
-    hatch.base:Hide()
-    for _, line in ipairs(hatch.lines) do line:Hide() end
+    if bar.hatch then bar.hatch:Hide() end
 end
 
 -- A thin dark line marking where one craft ends and the next begins.
@@ -435,7 +440,11 @@ function UpdateSegments(bar, item, count, craftable)
         if heldUnits > 0 then
             local from = math.max(0, math.min(count, item.goal) - item.start)
             local to = math.min(range, from + heldUnits)
-            if to > from then ShowHatch(bar, from / range * width, to / range * width) end
+            -- Its own color: blue if the recipe could craft with them, orange if not.
+            local could = (GetCraftableCount(item.forRecipe) or 0) >= 1
+            if to > from then
+                ShowHatch(bar, from / range * width, to / range * width, could and READY_FILL or BLOCKED_FILL)
+            end
         end
         if count <= 0 then return end
         local used, whole = 0, 0
