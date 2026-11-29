@@ -9036,14 +9036,21 @@ function AskCraftCount(crafter, itemID)
 end
 
 -- The request window -----------------------------------------------------------------
-REQUEST_LIST_ROWS = 14
-REQUEST_MINE_ROWS = 6
+-- One size: your other characters down the left (click one), a tab per
+-- profession across the top (and All), a search box, the recipes (a page at
+-- a time), and at the bottom your open requests and what's asked of you.
+REQUEST_WIDTH, REQUEST_HEIGHT = 660, 480
+REQUEST_LEFT = 150          -- width of the character column
+REQUEST_LIST_ROWS = 12
+REQUEST_BOTTOM_ROWS = 5
+REQUEST_CRAFTER_ROWS = 18
+REQUEST_TABS = 6
 
 local function RequestRow(frame, index)
     local row = frame.rows[index]
     if row then return row end
     row = CreateFrame("Frame", nil, frame)
-    row:SetSize(404, 18)
+    row:SetSize(REQUEST_WIDTH - REQUEST_LEFT - 36, 18)
     row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     row.button:SetSize(64, 18)
     row.button:SetPoint("RIGHT", 0, 0)
@@ -9106,6 +9113,7 @@ function ShowRequestWindow()
             local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
             close:SetPoint("TOPRIGHT", -4, -4)
         end
+        frame:SetSize(REQUEST_WIDTH, REQUEST_HEIGHT)
         frame:SetFrameStrata("DIALOG")
         frame:SetMovable(true)
         frame:EnableMouse(true)
@@ -9117,50 +9125,79 @@ function ShowRequestWindow()
         frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         frame.title:SetPoint("TOP", 0, -6)
         frame.title:SetText("BarTab: craft requests")
-        frame.who = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.who:SetSize(140, 22)
-        frame.who:SetPoint("TOPLEFT", 16, -30)
-        frame.who:SetScript("OnClick", function()
-            local list = RequestCrafters()
-            if #list == 0 then return end
-            local index = 1
-            for i, key in ipairs(list) do if key == frame.crafter then index = i end end
-            frame.crafter = list[index % #list + 1]
-            frame.profession = nil
-            frame.page = 1
-            DrawRequestWindow()
-        end)
-        -- Which of the crafter's professions: all, or one.
-        frame.prof = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.prof:SetSize(140, 22)
-        frame.prof:SetPoint("LEFT", frame.who, "RIGHT", 4, 0)
-        frame.prof:SetScript("OnClick", function()
-            local choices = { false }
-            for _, name in ipairs(CrafterProfessions(frame.crafter)) do choices[#choices + 1] = name end
-            local index = 1
-            for i, choice in ipairs(choices) do if choice == (frame.profession or false) then index = i end end
-            frame.profession = choices[index % #choices + 1] or nil
-            frame.page = 1
-            DrawRequestWindow()
-        end)
+
+        -- Characters, down the left.
+        frame.whoTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        frame.whoTitle:SetPoint("TOPLEFT", 18, -32)
+        frame.whoTitle:SetText("Characters")
+        frame.crafterButtons = {}
+        for i = 1, REQUEST_CRAFTER_ROWS do
+            local button = CreateFrame("Button", nil, frame)
+            button:SetSize(REQUEST_LEFT - 24, 18)
+            button:SetPoint("TOPLEFT", 18, -52 - (i - 1) * 20)
+            button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            button.text:SetPoint("LEFT", 2, 0)
+            button.text:SetJustifyH("LEFT")
+            button.highlight = button:CreateTexture(nil, "BACKGROUND")
+            button.highlight:SetAllPoints(button)
+            button.highlight:SetColorTexture(1, 0.82, 0, 0.15)
+            button:SetScript("OnClick", function(self)
+                frame.crafter = self.crafter
+                frame.profession = nil
+                frame.page = 1
+                DrawRequestWindow()
+            end)
+            frame.crafterButtons[i] = button
+        end
+        frame.divider = frame:CreateTexture(nil, "ARTWORK")
+        frame.divider:SetColorTexture(1, 1, 1, 0.15)
+        frame.divider:SetPoint("TOPLEFT", REQUEST_LEFT, -30)
+        frame.divider:SetPoint("BOTTOMLEFT", REQUEST_LEFT, 12)
+        frame.divider:SetWidth(1)
+
+        -- A tab per profession across the top.
+        frame.tabs = {}
+        local tabWidth = math.floor((REQUEST_WIDTH - REQUEST_LEFT - 24) / REQUEST_TABS) - 2
+        for i = 1, REQUEST_TABS do
+            local tab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+            tab:SetSize(tabWidth, 22)
+            tab:SetPoint("TOPLEFT", REQUEST_LEFT + 10 + (i - 1) * (tabWidth + 2), -30)
+            tab:SetScript("OnClick", function(self)
+                frame.profession = self.profession
+                frame.page = 1
+                DrawRequestWindow()
+            end)
+            frame.tabs[i] = tab
+        end
+
+        frame.searchLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame.searchLabel:SetPoint("TOPLEFT", REQUEST_LEFT + 12, -62)
+        frame.searchLabel:SetText("Search:")
         frame.search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-        frame.search:SetSize(118, 20)
-        frame.search:SetPoint("TOPRIGHT", -20, -31)
+        frame.search:SetSize(200, 20)
+        frame.search:SetPoint("LEFT", frame.searchLabel, "RIGHT", 10, 0)
         frame.search:SetAutoFocus(false)
         frame.search:SetScript("OnTextChanged", function() frame.page = 1 Safe("requests", DrawRequestWindow)() end)
         frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-        frame.searchLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        frame.searchLabel:SetPoint("BOTTOMLEFT", frame.search, "TOPLEFT", 0, 1)
-        frame.searchLabel:SetText("Search")
+
         frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame.more:SetPoint("TOPLEFT", REQUEST_LEFT + 14, -84 - REQUEST_LIST_ROWS * 19 - 4)
         frame.prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         frame.prev:SetSize(50, 18)
         frame.prev:SetText("Prev")
+        frame.prev:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -72, -84 - REQUEST_LIST_ROWS * 19 - 2)
         frame.prev:SetScript("OnClick", function() frame.page = math.max(1, (frame.page or 1) - 1) DrawRequestWindow() end)
         frame.next = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         frame.next:SetSize(50, 18)
         frame.next:SetText("Next")
+        frame.next:SetPoint("LEFT", frame.prev, "RIGHT", 4, 0)
         frame.next:SetScript("OnClick", function() frame.page = (frame.page or 1) + 1 DrawRequestWindow() end)
+
+        frame.bottomTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        frame.bottomTitle:SetPoint("TOPLEFT", REQUEST_LEFT + 12, -84 - REQUEST_LIST_ROWS * 19 - 30)
+        frame.bottomTitle:SetText("Requests")
+        frame.bottomMore = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame.bottomMore:SetPoint("BOTTOMLEFT", REQUEST_LEFT + 14, 16)
         frame.rows = {}
         frame:SetPoint("CENTER")
         requestFrame = frame
@@ -9175,19 +9212,55 @@ function DrawRequestWindow()
     local frame = requestFrame
     if not frame then return end
     local me = CharacterKey()
+
+    -- Characters.
     local crafters = RequestCrafters()
     local valid = false
     for _, key in ipairs(crafters) do if key == frame.crafter then valid = true end end
     if not valid then frame.crafter = crafters[1] end
-    frame.who:SetText(frame.crafter and ("Crafter: " .. CharacterName(frame.crafter)) or "No other crafters seen")
+    for i, button in ipairs(frame.crafterButtons) do
+        local key = crafters[i]
+        if key then
+            button.crafter = key
+            local selected = key == frame.crafter
+            button.text:SetText((selected and "|cffffd200" or "") .. CharacterName(key) .. (selected and "|r" or ""))
+            button.highlight:SetShown(selected)
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
+
+    -- Profession tabs: All, then each of the character's.
     local professions = frame.crafter and CrafterProfessions(frame.crafter) or {}
     local known = false
     for _, name in ipairs(professions) do if name == frame.profession then known = true end end
     if not known then frame.profession = nil end
-    frame.prof:SetText(frame.profession or "All professions")
-    if frame.prof.SetEnabled then frame.prof:SetEnabled(#professions > 1) end
+    local tabs = { false }
+    for _, name in ipairs(professions) do tabs[#tabs + 1] = name end
+    if #professions <= 1 then tabs = { professions[1] or false } end
+    -- As wide as they can be, up to a point, for long names (Leatherworking).
+    local shown = math.min(#tabs, #frame.tabs)
+    local tabWidth = math.min(130, math.floor((REQUEST_WIDTH - REQUEST_LEFT - 24) / math.max(1, shown)) - 2)
+    for i, tab in ipairs(frame.tabs) do
+        local choice = tabs[i]
+        tab:SetWidth(tabWidth)
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT", REQUEST_LEFT + 10 + (i - 1) * (tabWidth + 2), -30)
+        if choice ~= nil and i <= #tabs then
+            tab.profession = choice or nil
+            tab:SetText(choice or "All")
+            local selected = (choice or nil) == frame.profession
+                or (#tabs == 1)
+            if tab.SetEnabled then tab:SetEnabled(not selected) end
+            tab:Show()
+        else
+            tab:Hide()
+        end
+    end
+
+    -- Recipes.
     local lines = {}
-    -- What the chosen character can make.
     if frame.crafter then
         local list = CraftableBy(frame.crafter, frame.search:GetText(), frame.profession)
         local pages = math.max(1, math.ceil(#list / REQUEST_LIST_ROWS))
@@ -9196,104 +9269,90 @@ function DrawRequestWindow()
         for i = first, math.min(#list, first + REQUEST_LIST_ROWS - 1) do
             local craft = list[i]
             local crafter = frame.crafter
-            lines[#lines + 1] = { text = craft.name .. "  |cff808080(" .. (craft.entry.profession or "?")
-                .. (ItemBindsOnPickup(craft.itemID) and ", binds when picked up" or "") .. ")|r",
-                itemID = craft.itemID,
+            lines[#lines + 1] = { itemID = craft.itemID,
+                text = craft.name .. ((not frame.profession and #professions > 1)
+                    and ("  |cff808080(" .. (craft.entry.profession or "?") .. ")|r") or "")
+                    .. (ItemBindsOnPickup(craft.itemID) and "  |cffff8040(binds when picked up)|r" or ""),
                 button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
         end
-        frame.pageText = (#list == 0) and "No recipes match." or (pages > 1 and ("Page " .. frame.page .. " of " .. pages) or "")
-        frame.pages = pages
+        frame.more:SetText(#list == 0 and "No recipes match."
+            or (pages > 1 and ("Page " .. frame.page .. " of " .. pages .. " (" .. #list .. " recipes)")
+                or (#list .. (#list == 1 and " recipe" or " recipes"))))
+        frame.prev:SetShown(frame.page > 1)
+        frame.next:SetShown(frame.page < pages)
     else
-        frame.pageText = "Open a profession on your other characters once so BarTab knows their recipes."
-        frame.pages = 1
+        frame.more:SetText("Open a profession on your other characters once so BarTab knows their recipes.")
+        frame.prev:Hide()
+        frame.next:Hide()
     end
-    local listCount = #lines
-    -- Your open requests, and what others asked of you.
-    local mine, asked = {}, {}
-    for crafter, requests in pairs(settings.craftRequests or {}) do
-        for key, request in pairs(requests) do
-            if request.to == me then
-                mine[#mine + 1] = { crafter = crafter, key = key, request = request }
-            elseif crafter == me then
-                asked[#asked + 1] = { key = key, request = request }
-            end
-        end
-    end
-    local function Left(request) return math.max(0, request.count - (request.sent or 0)) end
-    if #mine > 0 then
-        lines[#lines + 1] = { header = "Your requests" }
-        for i = 1, math.min(#mine, REQUEST_MINE_ROWS) do
-            local m = mine[i]
-            lines[#lines + 1] = { itemID = m.request.itemID, text = ("%d %s from %s%s"):format(Left(m.request), m.request.item or "?",
-                CharacterName(m.crafter), m.request.bop and "  |cffff8040(binds when picked up)|r" or ""),
-                button = "Cancel", action = function()
-                    CraftRequestsFor(m.crafter)[m.key] = nil
-                    Print(("Cancelled your request to %s for %s."):format(CharacterName(m.crafter), m.request.item or "it"))
-                    DrawRequestWindow()
-                end }
-        end
-    end
-    if #asked > 0 then
-        lines[#lines + 1] = { header = "Asked of you" }
-        for i = 1, math.min(#asked, REQUEST_MINE_ROWS) do
-            local a = asked[i]
-            lines[#lines + 1] = { itemID = a.request.itemID, text = ("%d %s for %s"):format(Left(a.request), a.request.item or "?",
-                CharacterName(a.request.to)),
-                button = "Decline", action = function()
-                    CraftRequestsFor(me)[a.key] = nil
-                    Safe("requests", SyncRequestBars)()
-                    Print(("Declined %s's request for %s."):format(CharacterName(a.request.to), a.request.item or "it"))
-                    DrawRequestWindow()
-                end }
-        end
-    end
-    local y = -58
-    for index, line in ipairs(lines) do
+    local index = 0
+    for i = 1, REQUEST_LIST_ROWS do
+        local line = lines[i]
+        index = index + 1
         local row = RequestRow(frame, index)
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", line.header and 16 or 22, y)
-        row:SetWidth(line.header and 404 or 398)
-        row.text:SetText(line.header and ("|cffffd200" .. line.header .. "|r") or line.text)
-        row.itemID = line.itemID
-        if line.button then
+        row:SetPoint("TOPLEFT", REQUEST_LEFT + 14, -84 - (i - 1) * 19)
+        if line then
+            row.text:SetText(line.text)
+            row.itemID = line.itemID
             row.button:SetText(line.button)
             row.button:SetScript("OnClick", line.action)
             row.button:Show()
+            row:Show()
         else
-            row.button:Hide()
-        end
-        row:Show()
-        y = y - 19
-        if index == listCount then
-            -- Paging under the recipe list.
-            frame.more:ClearAllPoints()
-            frame.more:SetPoint("TOPLEFT", 22, y - 2)
-            y = y - 22
+            row.itemID = nil
+            row:Hide()
         end
     end
-    if listCount == 0 then
-        frame.more:ClearAllPoints()
-        frame.more:SetPoint("TOPLEFT", 22, -60)
-        if #lines > 0 then
-            for index, line in ipairs(lines) do
-                local row = frame.rows[index]
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", line.header and 16 or 22, -80 - (index - 1) * 19)
+
+    -- Requests: yours, then what's asked of you.
+    local bottom = {}
+    local function Left(request) return math.max(0, request.count - (request.sent or 0)) end
+    for crafter, requests in pairs(settings.craftRequests or {}) do
+        for key, request in pairs(requests) do
+            if request.to == me then
+                bottom[#bottom + 1] = { itemID = request.itemID, text = ("You asked %s for %d %s%s"):format(
+                    CharacterName(crafter), Left(request), request.item or "?",
+                    request.bop and "  |cffff8040(binds when picked up)|r" or ""),
+                    button = "Cancel", action = function()
+                        CraftRequestsFor(crafter)[key] = nil
+                        Print(("Cancelled your request to %s for %s."):format(CharacterName(crafter), request.item or "it"))
+                        DrawRequestWindow()
+                    end }
+            elseif crafter == me then
+                bottom[#bottom + 1] = { itemID = request.itemID, text = ("%s asked you for %d %s"):format(
+                    CharacterName(request.to), Left(request), request.item or "?"),
+                    button = "Decline", action = function()
+                        CraftRequestsFor(me)[key] = nil
+                        Safe("requests", SyncRequestBars)()
+                        Print(("Declined %s's request for %s."):format(CharacterName(request.to), request.item or "it"))
+                        DrawRequestWindow()
+                    end }
             end
-            y = -80 - #lines * 19
-        else
-            y = -80
         end
     end
-    frame.more:SetText(frame.pageText or "")
-    for index = #lines + 1, #frame.rows do frame.rows[index]:Hide() end
-    frame.prev:ClearAllPoints()
-    frame.next:ClearAllPoints()
-    frame.prev:SetPoint("TOPRIGHT", frame.more, "TOPLEFT", 400, 2)
-    frame.next:SetPoint("LEFT", frame.prev, "RIGHT", 4, 0)
-    frame.prev:SetShown((frame.page or 1) > 1)
-    frame.next:SetShown((frame.page or 1) < (frame.pages or 1))
-    frame:SetSize(440, -y + 18)
+    table.sort(bottom, function(a, b) return a.text < b.text end)
+    local top = -84 - REQUEST_LIST_ROWS * 19 - 50
+    for i = 1, REQUEST_BOTTOM_ROWS do
+        local line = bottom[i]
+        index = index + 1
+        local row = RequestRow(frame, index)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", REQUEST_LEFT + 14, top - (i - 1) * 19)
+        if line then
+            row.text:SetText(line.text)
+            row.itemID = line.itemID
+            row.button:SetText(line.button)
+            row.button:SetScript("OnClick", line.action)
+            row.button:Show()
+            row:Show()
+        else
+            row.itemID = nil
+            row:Hide()
+        end
+    end
+    frame.bottomMore:SetText(#bottom == 0 and "No open requests."
+        or (#bottom > REQUEST_BOTTOM_ROWS and ("and " .. (#bottom - REQUEST_BOTTOM_ROWS) .. " more") or ""))
 end
 
 -- Crafter side ----------------------------------------------------------------------
