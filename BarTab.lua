@@ -995,13 +995,22 @@ function NodeDrops(name)
     return nil
 end
 
-function AddNodeTooltipLines(tooltip)
-    if settings.itemTooltips == false or tooltip ~= GameTooltip then return end
+function AddNodeTooltipLines(tooltip, how)
+    if settings.debugCraft and CraftLog then
+        local owner = tooltip and tooltip.GetOwner and tooltip:GetOwner()
+        local first = tooltip and tooltip.GetName and tooltip:GetName() and _G[tooltip:GetName() .. "TextLeft1"]
+        local text = first and first.GetText and first:GetText()
+        CraftLog(("tooltip %s via %s, owner %s: %s"):format(tostring(tooltip and tooltip.GetName and tooltip:GetName()),
+            tostring(how), tostring(owner and owner.GetName and owner:GetName()),
+            tostring(text):gsub("|", "||"):gsub("\n", " / ")))
+    end
+    if settings.itemTooltips == false or not tooltip then return end
     if tooltip.bartabNodeDone then return end
     -- Not a unit or an item: a world object.
     if tooltip.GetUnit and tooltip:GetUnit() then return end
     if tooltip.GetItem and tooltip:GetItem() then return end
-    local title = _G.GameTooltipTextLeft1 and _G.GameTooltipTextLeft1:GetText()
+    local first = tooltip.GetName and tooltip:GetName() and _G[tooltip:GetName() .. "TextLeft1"]
+    local title = first and first.GetText and first:GetText()
     if type(title) ~= "string" then return end
     -- The minimap's tooltip lists every node under the cursor, a line each.
     local drops, seen = nil, {}
@@ -1033,12 +1042,19 @@ end
 
 if GameTooltip and GameTooltip.HookScript then
     pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
-    pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self) end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self, "show") end)
+end
+-- The minimap can change the text of a tooltip that's already showing.
+if hooksecurefunc and GameTooltip then
+    pcall(hooksecurefunc, GameTooltip, "SetText", function(self)
+        self.bartabNodeDone = nil
+        pcall(AddNodeTooltipLines, self, "settext")
+    end)
 end
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
     and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Object, function(tooltip)
-        pcall(AddNodeTooltipLines, tooltip)
+        pcall(AddNodeTooltipLines, tooltip, "object")
     end)
 end
 
