@@ -26,8 +26,7 @@ HELP_TOPICS = {
     },
     crafting = {
         head("Crafting:"),
-        "  " .. cmd("/bartab assign Heavy Leather") .. " - a bar for the selected recipe, one craft's worth (or "
-            .. cmd("0-12") .. "). " .. cmd("/bartab track Light Leather 20") .. " - a plain bar up to 20.",
+        "  The BarTab button in the profession window tracks a recipe; " .. cmd("/bartab track Light Leather 20") .. " - a plain bar up to 20.",
         "  Alt-Shift-click any item (bags, bank, chat links, loot) to track it.",
         "  Click a recipe bar to craft 1, Shift-click as many as fit, Alt-click all you can (change in " .. cmd("/bartab config") .. ").",
         "  Short of a material you can make? A click makes it first, then the recipe (chain crafting). Click again to stop.",
@@ -39,7 +38,7 @@ HELP_TOPICS = {
     },
     goals = {
         head("Goals and rules:"),
-        "  " .. cmd("/bartab make 52") .. " (recipe selected) crafts it until you have 52; or Goals on the BarTab button.",
+        "  Make until I have... (a bar's right-click menu, or Goals on the BarTab button) crafts until you have that many.",
         "  Make until I reach... crafts until your skill gets there, and clears the bars when it does.",
         "  Right-click a recipe bar: Crafts (1, 5, 10, a stack, any number), After crafting, Count down, Stop tracking.",
         "  Training reminders say when a profession needs its next rank, and when a trainer's recipes come within reach.",
@@ -552,11 +551,7 @@ SlashCmdList.BARTAB = function(message)
         end
 
     elseif command == "restock" then
-        if string.lower(args or "") == "chat" then
-            Safe("restock", PrintRestock)()
-        else
-            Safe("restock", ShowRestock)()
-        end
+        Safe("restock", ShowRestock)()
 
     elseif command == "request" or command == "requests" then
         Safe("requests", ShowRequestWindow)()

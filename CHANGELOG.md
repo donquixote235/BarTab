@@ -2,6 +2,10 @@
 
 ## 1.60.1.23
 
+- Removed `/bartab restock chat`: the restock window now scrolls (mouse wheel) when the list is longer than fits, so the chat version had nothing left to add.
+- Removed the "Shared:" button's "Count all" choices (and the button): every bar counting all of a shared material worked against craft priority, the held-material stripes and "Craft anyway". Shared materials are always shared out now. In Crafting settings, the border and station sound have their own "Crafting stations" heading.
+- Removed code for older game clients (old-style dropdown menus, an older item tooltip hook) that this client never runs.
+- `/bartab help` no longer lists `/bartab assign` and `/bartab make`, which the BarTab button and bar menus cover; the commands still work.
 - Fishing: BarTab counts what you catch, by zone and, when you hovered a fishing pool just before casting, by kind of pool, across your characters. Bar tooltips list it under "Drops from:" ("Fishing in Durotar (5 from 7 catches)", "Oily Blackmouth School (60% of your 25 catches, about 3 more)"), and hovering a pool shows what it has given you that your bars need. (The game doesn't say whether the bobber landed in the pool, so pool counts are a best guess.) Catches are also counted by subzone ("Fishing at Razor Hill, Durotar", shown once it has 20 catches), and each fish is marked freshwater or saltwater, from a WoW Forever fishing guide, since the game doesn't say what water the bobber landed in: "Fishing in Durotar (saltwater; 16% of your 32 catches)". `/bartab drops reset Fishing in Durotar`, a subzone ("Fishing at Razor Hill, Durotar") or a pool's name forgets one.
 
 ## 1.60.1.22

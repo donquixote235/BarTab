@@ -295,54 +295,12 @@ local function AddMenuEntries(menu, entries)
     end
 end
 
--- Older dropdowns have no submenus here: their entries are listed with
--- the submenu's name in front ("Rules: Stop tracking: At a skill level...").
-local function AddLegacyEntries(entries, prefix)
-    for _, entry in ipairs(entries) do
-        if entry.heading then
-            UIDropDownMenu_AddButton({ text = prefix .. entry.heading, isTitle = true, notCheckable = true })
-        elseif entry.divider then
-            UIDropDownMenu_AddButton({ text = "", disabled = true, notCheckable = true })
-        elseif entry.choices then
-            for _, choice in ipairs(entry.choices) do
-                if not choice.divider then
-                    UIDropDownMenu_AddButton({
-                        text = prefix .. entry[1] .. ": " .. choice[1], func = choice[2],
-                        checked = choice.isSelected and choice.isSelected() or choice.selected,
-                        isNotRadio = choice.check and true or nil,
-                    })
-                end
-            end
-        elseif entry.submenu then
-            AddLegacyEntries(entry.submenu, prefix .. entry[1] .. ": ")
-        elseif entry.check then
-            UIDropDownMenu_AddButton({
-                text = prefix .. entry[1], func = entry[2],
-                checked = entry.isSelected and entry.isSelected() or entry.selected,
-                isNotRadio = true, keepShownOnClick = false,
-            })
-        else
-            UIDropDownMenu_AddButton({ text = prefix .. entry[1], func = entry[2], notCheckable = true })
-        end
-    end
-end
-
 function ShowMenu(owner, title, entries)
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(owner, function(_, root)
             root:CreateTitle(title)
             AddMenuEntries(root, entries)
         end)
-        return
-    end
-    if UIDropDownMenu_Initialize and ToggleDropDownMenu then
-        legacyMenuFrame = legacyMenuFrame or CreateFrame("Frame",
-            "BarTabMenu", UIParent, "UIDropDownMenuTemplate")
-        UIDropDownMenu_Initialize(legacyMenuFrame, function()
-            UIDropDownMenu_AddButton({ text = title, isTitle = true, notCheckable = true })
-            AddLegacyEntries(entries, "")
-        end, "MENU")
-        ToggleDropDownMenu(1, nil, legacyMenuFrame, "cursor", 0, 0)
     end
 end
 

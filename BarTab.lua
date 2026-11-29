@@ -937,18 +937,6 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
         end)
         PerfStop("item tooltip lines", started)
     end)
-else
-    for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
-        if tooltip and tooltip.HookScript then
-            pcall(tooltip.HookScript, tooltip, "OnTooltipSetItem", function(self)
-                local name, link
-                if self.GetItem then name, link = self:GetItem() end
-                local started = PerfStart()
-                pcall(AddItemTooltipLines, self, name, link and tonumber(link:match("item:(%d+)")))
-                PerfStop("item tooltip lines", started)
-            end)
-        end
-    end
 end
 
 -- BarTab lines on gathering nodes -----------------------------------------------

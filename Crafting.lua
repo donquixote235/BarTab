@@ -8930,30 +8930,8 @@ RESTOCK_GROUPS = {
     { key = "auction", name = "Auction house" },
 }
 
--- In chat (/bartab restock chat).
-function PrintRestock()
-    Safe("requests", PruneMyRequests)()
-    local plan = RestockPlan()
-    local any = false
-    for _, group in ipairs(RESTOCK_GROUPS) do if #plan[group.key] > 0 then any = true end end
-    if not any then
-        Print("Restock: your bags have everything your bars need.")
-        return
-    end
-    Print("Restock: what your bars are short of, and where to get it:")
-    for _, group in ipairs(RESTOCK_GROUPS) do
-        local lines = {}
-        for _, entry in ipairs(plan[group.key]) do lines[#lines + 1] = entry.text end
-        if #lines > 0 then
-            DEFAULT_CHAT_FRAME:AddMessage("  |cffffd200" .. group.name .. ":|r " .. table.concat(lines, ", "))
-        end
-    end
-    if #plan.others > 0 then
-        DEFAULT_CHAT_FRAME:AddMessage("  /bartab ask to have your other characters send it.")
-    end
-end
-
--- The restock window: the same list, a line per item under each group, with
+-- The restock window: what your bars are short of, a line per item under each
+-- group (scroll for more), with
 -- Ask beside your other characters and a Search button on auction house lines
 -- while the auction house is open. Redraws as your bags change.
 RESTOCK_ROWS = 30
@@ -9007,6 +8985,12 @@ function ShowRestock()
         frame.rows = {}
         frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         frame:SetPoint("CENTER")
+        -- More than fits: the mouse wheel scrolls.
+        frame:EnableMouseWheel(true)
+        frame:SetScript("OnMouseWheel", function(self, delta)
+            self.offset = (self.offset or 0) - delta * 3
+            Safe("restock", DrawRestock)()
+        end)
         -- Bags changed (you took something out, crafted, bought): redraw.
         frame:RegisterEvent("BAG_UPDATE_DELAYED")
         -- The auction house opening or closing shows or hides Search buttons.
@@ -9052,9 +9036,11 @@ function DrawRestock()
     end
     frame.intro:SetText(#lines > 0 and "What your bars are short of in your bags, and where to get it:"
         or "Your bags have everything your bars need.")
+    local most = math.max(0, #lines - RESTOCK_ROWS)
+    frame.offset = math.max(0, math.min(frame.offset or 0, most))
     local shown = math.min(#lines, RESTOCK_ROWS)
     for index = 1, shown do
-        local line, row = lines[index], RestockRow(frame, index)
+        local line, row = lines[index + frame.offset], RestockRow(frame, index)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", line.header and 16 or 28, -50 - (index - 1) * 19)
         row:SetWidth(line.header and 404 or 392)
@@ -9076,7 +9062,10 @@ function DrawRestock()
     local bottom = -50 - shown * 19
     frame.more:ClearAllPoints()
     frame.more:SetPoint("TOPLEFT", 22, bottom - 2)
-    frame.more:SetText(#lines > shown and ("and " .. (#lines - shown) .. " more; /bartab restock chat lists them all") or "")
+    local below = #lines - frame.offset - shown
+    local above = frame.offset
+    frame.more:SetText((below > 0 or above > 0) and ((below > 0 and ("Scroll for " .. below .. " more") or "Scroll up for the rest")
+        .. (above > 0 and below > 0 and (" (" .. above .. " above)") or "")) or "")
     if #lines > shown then bottom = bottom - 16 end
     frame:SetSize(440, -bottom + 16)
 end

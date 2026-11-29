@@ -397,30 +397,7 @@ function BuildConfigFrame()
         function() return settings.countDownDefault end,
         function(v) settings.countDownDefault = v or nil end)
 
-    y = AddHeading(page, y - 6, "Shared materials")
-    local sharedModes = {
-        { key = "share", name = "Share out in list order" },
-        { key = "warn", name = "Count all, warn in tooltip" },
-        { key = "off", name = "Count all, no warning" },
-    }
-    local sharedButton = AddButton(page, 24, y, 350, "",
-        "When several bars count the same material: share it out (bars higher in the list claim it first), or let each bar count all of it.",
-        function()
-            local current, index = settings.sharedMaterials or "share", 1
-            for i, mode in ipairs(sharedModes) do
-                if mode.key == current then index = i end
-            end
-            settings.sharedMaterials = sharedModes[index % #sharedModes + 1].key
-            UpdateBars()
-            RefreshConfig()
-        end)
-    table.insert(configRefreshers, function()
-        local current = settings.sharedMaterials or "share"
-        for _, mode in ipairs(sharedModes) do
-            if mode.key == current then sharedButton:SetText("Shared: " .. mode.name) end
-        end
-    end)
-    y = y - 30
+    y = AddHeading(page, y - 6, "Crafting stations")
     y = AddCheck(page, y, "Glowing border around bars you can craft right here",
         "A gently glowing gold border around a bar when a click would craft it where you stand: you have the materials (or can make them first, like smelting the bars for a belt) and you're by the station it needs (an anvil, a forge). A bar missing a station or tool names it in red on its right end either way.",
         function() return settings.readyGlow ~= false end,
@@ -450,6 +427,7 @@ function BuildConfigFrame()
         soundButton:SetText("Sound: " .. StationSoundChoice().name)
     end)
     y = y - 30
+    y = AddHeading(page, y - 6, "Shared materials")
     y = AddCheck(page, y, "Crafts you can make now go first",
         "Off: recipes get shared materials in priority order (right-click a bar, More > Change priority, or /bartab priority), even one that can't be crafted yet. On: recipes you can make a whole craft of come first, then the rest in priority order, so a recipe waiting on another ingredient doesn't hold what one below could use now.",
         function() return settings.craftableFirst end,

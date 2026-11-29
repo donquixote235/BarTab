@@ -617,11 +617,10 @@ end
 -- Shared materials ---------------------------------------------------------------
 --
 -- Several crafting bars can count the same material (Heavy Leather for both
--- Green Leather Belt and Hillman's Cloak). Setting "sharedMaterials":
---   "share" (default): bars higher in the list claim it first, each up to its
---                      goal; the last bar gets whatever is left.
---   "warn":            every bar counts all of it; the tooltip says it's shared.
---   "off":             every bar counts all of it, no mention.
+-- Green Leather Belt and Hillman's Cloak): it's shared out, bars higher in
+-- the list (and recipes higher in priority) claiming it first, each up to its
+-- goal; the last bar gets whatever is left. (Before 1.60.1.23 a setting could
+-- let every bar count all of it; that worked against priority and is gone.)
 
 local sharedCache -- rebuilt after each UpdateBars
 
@@ -668,7 +667,7 @@ local function BuildSharedCounts()
             end
         end
     end
-    if (settings.sharedMaterials or "share") == "share" then
+    do
         for _, list in pairs(cache.users) do
             if #list > 1 then
                 local remaining = CountItem(list[1])
@@ -909,26 +908,15 @@ end
 
 -- Tooltip lines about a shared material.
 function AddSharedLines(item)
-    local mode = settings.sharedMaterials or "share"
-    if mode == "off" or item.container then return end
+    if item.container then return end
     local sharers = GetMaterialSharers(item)
     if not sharers then return end
-
-    if mode == "share" then
-        local parts = {}
-        for _, other in ipairs(sharers) do
-            parts[#parts + 1] = DisplayName(other) .. " " .. GetBarCount(other)
-        end
-        GameTooltip:AddLine("Shared " .. item.name .. " (in list order): " .. table.concat(parts, ", "),
-            1, 0.82, 0, true)
-    else
-        local others = {}
-        for _, other in ipairs(sharers) do
-            if other ~= item then others[#others + 1] = DisplayName(other) end
-        end
-        GameTooltip:AddLine(item.name .. " is also counted by: " .. table.concat(others, ", "),
-            1, 0.82, 0, true)
+    local parts = {}
+    for _, other in ipairs(sharers) do
+        parts[#parts + 1] = DisplayName(other) .. " " .. GetBarCount(other)
     end
+    GameTooltip:AddLine("Shared " .. item.name .. " (in list order): " .. table.concat(parts, ", "),
+        1, 0.82, 0, true)
 end
 
 function RefreshBar(bar, item, includeName)
