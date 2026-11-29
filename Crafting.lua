@@ -9019,6 +9019,63 @@ function CraftableBy(character, search, profession)
     return list
 end
 
+-- Whether you (the character you're on) could use an item: nothing on its
+-- tooltip in red, the game's color for a requirement you don't meet
+-- (level, armor or weapon type, class, profession). Unknown (not loaded
+-- yet) counts as usable. Remembered per item until your level changes.
+usableCache = { level = nil, items = {} }
+local function IsRed(r, g, b)
+    return r and g and b and r > 0.9 and g < 0.3 and b < 0.3
+end
+
+function UsableByMe(itemID)
+    local level = UnitLevel and UnitLevel("player") or 0
+    if usableCache.level ~= level then usableCache = { level = level, items = {} } end
+    if usableCache.items[itemID] ~= nil then return usableCache.items[itemID] end
+    local result, known = true, false
+    local surface = TooltipUtil and TooltipUtil.SurfaceArgs
+    local getter = C_TooltipInfo and (C_TooltipInfo.GetItemByID or C_TooltipInfo.GetHyperlink)
+    if getter then
+        local arg = C_TooltipInfo.GetItemByID and itemID or ("item:" .. itemID)
+        local ok, data = pcall(getter, arg)
+        if ok and type(data) == "table" then
+            if surface then pcall(surface, data) end
+            for _, line in ipairs(data.lines or {}) do
+                if surface and not line.leftText then pcall(surface, line) end
+                if line.leftText and line.leftText ~= "" then known = true end
+                for _, color in ipairs({ line.leftColor, line.rightColor }) do
+                    if type(color) == "table" and IsRed(color.r, color.g, color.b) then result = false end
+                end
+            end
+        end
+    end
+    if not known then
+        -- No tooltip data: a hidden tooltip, reading each line's color.
+        local tip = GetScanTooltip and GetScanTooltip()
+        if tip and tip.SetHyperlink then
+            tip:SetOwner(_G.WorldFrame or UIParent, "ANCHOR_NONE")
+            tip:ClearLines()
+            if pcall(tip.SetHyperlink, tip, "item:" .. itemID) then
+                for i = 1, (tip.NumLines and tip:NumLines()) or 0 do
+                    for _, side in ipairs({ "Left", "Right" }) do
+                        local text = _G["BarTabScanTooltipText" .. side .. i]
+                        if text and text.GetText and text:GetText() and text:GetText() ~= "" then
+                            known = true
+                            if IsRed(text:GetTextColor()) then result = false end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if not known then
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+        return true -- not remembered: ask again once it's loaded
+    end
+    usableCache.items[itemID] = result
+    return result
+end
+
 function AddCraftRequest(crafter, itemID, count)
     local entry = settings.producers and settings.producers[crafter] and settings.producers[crafter][itemID]
     if not entry or not count or count < 1 then return end
@@ -9226,6 +9283,25 @@ function ShowRequestWindow()
         frame.search:SetAutoFocus(false)
         frame.search:SetScript("OnTextChanged", function() frame.page = 1 Safe("requests", DrawRequestWindow)() end)
         frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        frame.usable = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        frame.usable:SetSize(22, 22)
+        frame.usable:SetPoint("LEFT", frame.search, "RIGHT", 16, 0)
+        if type(frame.usable.Text) == "table" then frame.usable.Text:SetText("") end
+        frame.usable.label = frame.usable:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        frame.usable.label:SetPoint("LEFT", frame.usable, "RIGHT", 2, 0)
+        frame.usable.label:SetText("Usable by me")
+        frame.usable:SetScript("OnClick", function(box)
+            settings.requestUsableOnly = box:GetChecked() and true or nil
+            frame.page = 1
+            DrawRequestWindow()
+        end)
+        frame.usable:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("Usable by me")
+            GameTooltip:AddLine("Only what the character you're on could use: nothing on the item's tooltip in red (level, armor or weapon type, class, profession).", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        frame.usable:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
         frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         frame.more:SetPoint("TOPLEFT", REQUEST_LEFT + 14, -84 - REQUEST_LIST_ROWS * 19 - 4)
@@ -9250,6 +9326,7 @@ function ShowRequestWindow()
         requestFrame = frame
     end
     frame.page = 1
+    frame.usable:SetChecked(settings.requestUsableOnly and true or false)
     DrawRequestWindow()
     frame:Show()
     if frame.Raise then frame:Raise() end
@@ -9333,6 +9410,15 @@ function DrawRequestWindow()
     local lines = {}
     if frame.crafter then
         local list = CraftableBy(frame.crafter, frame.search:GetText(), frame.profession)
+        -- "Usable by me": only what the character you're on could use.
+        if settings.requestUsableOnly then
+            local kept = {}
+            for _, craft in ipairs(list) do
+                local ok, usable = pcall(UsableByMe, craft.itemID)
+                if not ok or usable then kept[#kept + 1] = craft end
+            end
+            list = kept
+        end
         -- Sections as in the profession window: a heading per category (per
         -- profession on the All tab), click to collapse. Searching opens them.
         frame.collapsed = frame.collapsed or {}
