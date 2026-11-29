@@ -382,6 +382,7 @@ function ShowBarTooltip(owner)
     AddSharedLines(item)
     AddSessionLines(item)
     AddChainLines(item)
+    pcall(AddRequirementLines, item)
     if item.noVendor then
         GameTooltip:AddLine("Not bought at vendors", 0.8, 0.8, 0.8)
     end

@@ -421,6 +421,13 @@ function BuildConfigFrame()
         end
     end)
     y = y - 30
+    y = AddCheck(page, y, "Glow around bars you can craft right here",
+        "A soft gold glow around a bar when a click would craft it where you stand: you have the materials (or can make them first, like smelting the bars for a belt) and you're by the station it needs (an anvil, a forge). A bar missing a station or tool names it in red on its right end either way.",
+        function() return settings.readyGlow ~= false end,
+        function(v)
+            settings.readyGlow = (not v) and false or nil
+            UpdateBars()
+        end)
     y = AddCheck(page, y, "Crafts you can make now go first",
         "Off: recipes get shared materials in priority order (right-click a bar, More > Change priority, or /bartab priority), even one that can't be crafted yet. On: recipes you can make a whole craft of come first, then the rest in priority order, so a recipe waiting on another ingredient doesn't hold what one below could use now.",
         function() return settings.craftableFirst end,

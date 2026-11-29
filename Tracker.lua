@@ -298,6 +298,7 @@ function ShowHatch(bar, from, to, color)
         bar.textLayer:SetAllPoints(bar)
         bar.textLayer:SetFrameLevel(bar:GetFrameLevel() + 3)
         bar.text:SetParent(bar.textLayer)
+        if bar.requirementTag then bar.requirementTag:SetParent(bar.textLayer) end
     end
     local hatch = bar.hatch
     if not hatch then
@@ -994,6 +995,100 @@ function RefreshBar(bar, item, includeName)
 
     local prefix = includeName and (DisplayName(item) .. ": ") or ""
     bar.text:SetText(prefix .. valueText .. craftText)
+
+    -- What a click would make here: a red tag naming the station or tool
+    -- it's missing, or a glow when it can be made right here.
+    local okState, state = pcall(CraftState, item)
+    if not okState then state = nil end
+    SetRequirementTag(bar, state and not state.ready and state.unmet or nil)
+    SetReadyGlow(bar, settings.readyGlow ~= false and state and state.ready or false)
+end
+
+-- A small red tag on the right end of the bar: "Anvil".
+function SetRequirementTag(bar, names)
+    if not names or #names == 0 then
+        if bar.requirementTag and bar.requirementTag:IsShown() then
+            bar.requirementTag:Hide()
+            bar.text:ClearAllPoints()
+            bar.text:SetPoint("LEFT", 4, 0)
+            bar.text:SetPoint("RIGHT", -4, 0)
+        end
+        return
+    end
+    if not bar.requirementTag then
+        local tag = (bar.textLayer or bar):CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        tag:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+        tag:SetTextColor(1, 0.3, 0.3)
+        if tag.SetWordWrap then tag:SetWordWrap(false) end
+        bar.requirementTag = tag
+    end
+    local tag = bar.requirementTag
+    local fontFile, _, fontFlags = GameFontHighlight:GetFont()
+    if fontFile then tag:SetFont(fontFile, math.max(8, (settings.textSize or 12) - 2), fontFlags or "OUTLINE") end
+    tag:SetText(table.concat(names, ", "))
+    -- Never more than a third of the bar.
+    local most = math.floor((bar:GetWidth() or 240) / 3)
+    if tag.GetStringWidth and tag:GetStringWidth() and tag:GetStringWidth() > most then tag:SetWidth(most) else tag:SetWidth(0) end
+    tag:Show()
+    bar.text:ClearAllPoints()
+    bar.text:SetPoint("LEFT", 4, 0)
+    bar.text:SetPoint("RIGHT", tag, "LEFT", -4, 0)
+end
+
+-- A soft gold glow just outside the bar, gently pulsing: a click would craft
+-- it right here (settings.readyGlow, on by default).
+READY_GLOW_SIZE = 5
+function SetReadyGlow(bar, on)
+    if not on then
+        if bar.readyGlow then bar.readyGlow:Hide() end
+        return
+    end
+    if not bar.readyGlow then
+        local glow = CreateFrame("Frame", nil, bar)
+        glow:SetAllPoints(bar)
+        local size = READY_GLOW_SIZE
+        local r, g, b = 1, 0.82, 0.25
+        local function Edge(orientation, near, far)
+            local texture = glow:CreateTexture(nil, "BACKGROUND")
+            texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+            local ok = false
+            if CreateColor and texture.SetGradient then
+                ok = pcall(texture.SetGradient, texture, orientation,
+                    CreateColor(r, g, b, near), CreateColor(r, g, b, far))
+            end
+            if not ok and texture.SetGradientAlpha then
+                ok = pcall(texture.SetGradientAlpha, texture, orientation, r, g, b, near, r, g, b, far)
+            end
+            if not ok then texture:SetColorTexture(r, g, b, 0.45) end
+            return texture
+        end
+        -- Gradients run from the bottom (or left) to the top (or right).
+        local top = Edge("VERTICAL", 0.8, 0)
+        top:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0)
+        top:SetPoint("TOPRIGHT", bar, "TOPRIGHT", size, size)
+        local bottom = Edge("VERTICAL", 0, 0.8)
+        bottom:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0)
+        bottom:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", size, -size)
+        local left = Edge("HORIZONTAL", 0, 0.8)
+        left:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
+        left:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -size, 0)
+        local right = Edge("HORIZONTAL", 0.8, 0)
+        right:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
+        right:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", size, 0)
+        local pulse = glow.CreateAnimationGroup and glow:CreateAnimationGroup()
+        local fade = pulse and pulse:CreateAnimation("Alpha")
+        if fade then
+            pulse:SetLooping("BOUNCE")
+            fade:SetFromAlpha(1)
+            fade:SetToAlpha(0.35)
+            fade:SetDuration(1.2)
+            if fade.SetSmoothing then fade:SetSmoothing("IN_OUT") end
+            glow.pulse = pulse
+        end
+        bar.readyGlow = glow
+    end
+    bar.readyGlow:Show()
+    if bar.readyGlow.pulse and not bar.readyGlow.pulse:IsPlaying() then bar.readyGlow.pulse:Play() end
 end
 
 -- Objective tracker: one section per profession -------------------------

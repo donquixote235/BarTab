@@ -247,6 +247,12 @@ function TryCraft(item, amount)
         Print("Nothing can be crafted in combat.")
         return false
     end
+    local unmet = UnmetRequirements(item.recipeID)
+    if #unmet > 0 then
+        Print(("Can't make %s here: requires %s."):format(
+            (item.goal == nil and item.name) or GetRecipeName(item.recipeID) or DisplayName(item), JoinNames(unmet)))
+        return false
+    end
     if not CraftHasRoom(item.recipeID) then
         Print(("Your bags are full: free a slot for the %s, then click again."):format(
             GetItemNameByID((GetRecipeOutput(item.recipeID))) or GetRecipeName(item.recipeID) or "craft"))
@@ -329,6 +335,161 @@ end
 
 -- The recipe a click on the bar would craft first, as a bar-like table:
 -- the bar itself, or the first material its chain would make.
+-- Crafting stations and tools ---------------------------------------------------
+-- What a recipe needs besides materials (Anvil, Forge, Blacksmith Hammer),
+-- straight from the game, live: whether you're by one, or carry it, right
+-- now (the profession window needn't be open). Bars name what's missing for
+-- what a click would make (a red tag, and "Requires Anvil" in the tooltip,
+-- blue when met), glow when a click would craft right here, and a chain makes
+-- its materials and stops when the next step needs a station you're not at.
+
+function RecipeRequirements(recipeID)
+    if not (recipeID and C_TradeSkillUI and C_TradeSkillUI.GetRecipeRequirements) then return {} end
+    local ok, list = pcall(C_TradeSkillUI.GetRecipeRequirements, recipeID)
+    if not ok or type(list) ~= "table" then return {} end
+    local out = {}
+    for _, requirement in ipairs(list) do
+        if type(requirement) == "table" and requirement.name and requirement.name ~= "" then
+            out[#out + 1] = { name = requirement.name, met = requirement.met and true or false }
+        end
+    end
+    watchedRecipes[recipeID] = true
+    return out
+end
+
+function UnmetRequirements(recipeID)
+    local names = {}
+    for _, requirement in ipairs(RecipeRequirements(recipeID)) do
+        if not requirement.met then names[#names + 1] = requirement.name end
+    end
+    return names
+end
+
+-- "an Anvil", "a Forge".
+function WithArticle(name)
+    return (name:match("^[AEIOUaeiou]") and "an " or "a ") .. name
+end
+
+-- The recipe bar behind a bar (a recipe bar crafts as its first material bar).
+function BarRecipeItem(item)
+    if not item or item.container or item.altNeed or item.notLearned then return nil end
+    if item.recBar then
+        local real = item.recipes and trackedItems[item.recipes[1]]
+        return real and real.recipeID and real or nil
+    end
+    if item.matBar or not item.recipeID then return nil end
+    return item
+end
+
+-- What a click on the bar would craft here: the recipe itself if you can
+-- make one now, else the first step of a chain that ends in a whole craft
+-- (smelting the bars for the belt). { recipeID, name, final, plan, unmet,
+-- ready }, or nil when a click can't make anything toward it.
+function CraftState(item)
+    local real = BarRecipeItem(item)
+    if not real then return nil end
+    makeableCache = makeableCache or {}
+    local key = "state:" .. tostring(real.recipeID)
+    if makeableCache[key] ~= nil then return makeableCache[key] or nil end
+    local state = false
+    local done = IsOutputBar(real) and CraftsToTarget(real) <= 0
+    if not done then
+        local okNow, now = pcall(BarCraftable, real)
+        if okNow and now and now >= 1 then
+            state = { recipeID = real.recipeID, final = true }
+        elseif (settings.chainCraft or "auto") ~= "menu" then
+            local ok, plan = pcall(PlanChain, real, 1)
+            local step = ok and plan and plan.steps and plan.steps[1]
+            if step and step.recipeID then
+                state = { recipeID = step.recipeID, name = step.name, plan = plan }
+            end
+        end
+    end
+    if state then
+        state.unmet = UnmetRequirements(state.recipeID)
+        state.ready = #state.unmet == 0
+    end
+    makeableCache[key] = state
+    return state or nil
+end
+
+-- Tooltip: each requirement of the recipe (and of the materials a click would
+-- make first), red when you're not by it or don't carry it, blue when you do.
+function AddRequirementLines(item)
+    local real = BarRecipeItem(item)
+    if not real then return end
+    local seen, lines = {}, {}
+    local function Add(recipeID, forName)
+        for _, requirement in ipairs(RecipeRequirements(recipeID)) do
+            local text = "Requires " .. requirement.name .. (forName and (" (for " .. forName .. ")") or "")
+            if not seen[text] then
+                seen[text] = true
+                lines[#lines + 1] = { text = text, met = requirement.met }
+            end
+        end
+    end
+    Add(real.recipeID)
+    local state = CraftState(item)
+    if state and state.plan then
+        for _, step in ipairs(state.plan.steps or {}) do
+            if step.recipeID ~= real.recipeID then
+                Add(step.recipeID, step.name or GetRecipeName(step.recipeID))
+            end
+        end
+    end
+    for _, line in ipairs(lines) do
+        if line.met then
+            GameTooltip:AddLine(line.text, 0.35, 0.65, 1)
+        else
+            GameTooltip:AddLine(line.text, 1, 0.25, 0.25)
+        end
+    end
+    -- At the forge with ore for the belt: say what a click does here.
+    if state and state.ready and not state.final then
+        local later = UnmetRequirements(real.recipeID)
+        if #later > 0 then
+            GameTooltip:AddLine(("A click here makes the %s; %s then requires %s."):format(
+                state.name or GetRecipeName(state.recipeID) or "materials",
+                GetRecipeName(real.recipeID) or DisplayName(real), JoinNames(later)), 0.5, 1, 0.5, true)
+        end
+    end
+end
+
+-- Stations come and go as you walk: each second, check the requirements of
+-- recipes the bars have looked at, and refresh the bars when one changes.
+watchedRecipes = {}
+lastRequirementState = nil
+function CheckRequirementChanges()
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeRequirements) then return end
+    local ids = {}
+    for recipeID in pairs(watchedRecipes) do ids[#ids + 1] = recipeID end
+    if #ids == 0 then return end
+    table.sort(ids)
+    local parts = {}
+    for _, recipeID in ipairs(ids) do
+        local ok, list = pcall(C_TradeSkillUI.GetRecipeRequirements, recipeID)
+        if ok and type(list) == "table" then
+            for _, requirement in ipairs(list) do
+                if type(requirement) == "table" and not requirement.met then
+                    parts[#parts + 1] = recipeID .. ":" .. tostring(requirement.name)
+                end
+            end
+        end
+    end
+    local now = table.concat(parts, ",")
+    if lastRequirementState ~= nil and now ~= lastRequirementState then
+        lastRequirementState = now
+        UpdateBars()
+        return
+    end
+    lastRequirementState = now
+end
+
+function StartRequirementWatch()
+    if requirementTicker or not (C_Timer and C_Timer.NewTicker) then return end
+    requirementTicker = C_Timer.NewTicker(1, function() Safe("stations", CheckRequirementChanges)() end)
+end
+
 function ChainFirstStep(item)
     if (GetCraftableCount(item.recipeID) or 0) >= 1 then return item end
     if (settings.chainCraft or "auto") == "menu" then return item end
@@ -2153,6 +2314,14 @@ function TryChainCraft(item, chosen, forced)
             if not plan then return false end
         end
     end
+    -- The first material needs a station you're not at: say so, don't start.
+    local firstStep = plan.steps and plan.steps[1]
+    local firstUnmet = firstStep and UnmetRequirements(firstStep.recipeID) or {}
+    if #firstUnmet > 0 then
+        Print(("Can't make %s here: requires %s."):format(
+            firstStep.name or GetRecipeName(firstStep.recipeID) or "the materials", JoinNames(firstUnmet)))
+        return true
+    end
     if mode == "ask" and not forced and StaticPopupDialogs and StaticPopup_Show then
         StaticPopupDialogs.BARTAB_CHAIN = StaticPopupDialogs.BARTAB_CHAIN or {
             text = "BarTab: make %s?",
@@ -2227,6 +2396,14 @@ function RunChainStep(fromTimer)
         job.index = job.index - 1
         Print(("Next: %d %s (%s). Click the bar again to go on."):format(amount,
             GetRecipeName(step.recipeID) or step.name or "", stepItem.profession or "another profession"))
+        return
+    end
+    -- Materials made, and the next step needs a station you're not at.
+    local unmet = UnmetRequirements(step.recipeID)
+    if #unmet > 0 and job.index > 1 then
+        chainJob = nil
+        Print(("Materials made. %s requires %s: click the bar again once you're there."):format(
+            GetRecipeName(step.recipeID) or step.name or "The next step", JoinNames(unmet)))
         return
     end
     -- Couldn't start (another profession's window is open): stop here; it said why.
@@ -7053,6 +7230,7 @@ function AddRecipeBarTooltip(item)
         end
     end
     for _, note in ipairs(sharedNotes) do GameTooltip:AddLine(note, 0.7, 0.7, 0.7, true) end
+    pcall(AddRequirementLines, item)
     local pos, total = RecipePriority(item.forRecipe)
     if pos and total > 1 then
         GameTooltip:AddLine(("Priority: %s of %d tracked crafts"):format(Ordinal(pos), total), 0.8, 0.8, 0.8)
@@ -7951,14 +8129,19 @@ end
 
 function CraftNextReady()
     local candidates = {}
+    local elsewhere
     for _, key in ipairs(GetSortedKeys()) do
         local item = trackedItems[key]
         -- Hidden ingredient bars behind a material bar count too.
         if item.recipeID and not item.container and not item.inactive
             and (IsShown(item) or IsMaterialModeBar(item) or HidesVendorMaterial(item)) then
-            if BarCraftable(item) >= 1 then
+            local unmetHere = UnmetRequirements(item.recipeID)
+            if BarCraftable(item) >= 1 and #unmetHere == 0 then
                 CraftItem(key, GetClickAction("click"))
                 return true
+            end
+            if BarCraftable(item) >= 1 and not elsewhere then
+                elsewhere = ("%s requires %s"):format(GetRecipeName(item.recipeID) or DisplayName(item), JoinNames(unmetHere))
             end
             candidates[#candidates + 1] = key
         end
@@ -7972,14 +8155,15 @@ function CraftNextReady()
             seen[item.recipeID] = true
             local ok, first = pcall(ChainFirstStep, item)
             if ok and first and first ~= item and first.recipeID
-                and (ComputeCraftableCount(first.recipeID) or 1) >= 1 then
+                and (ComputeCraftableCount(first.recipeID) or 1) >= 1
+                and #UnmetRequirements(first.recipeID) == 0 then
                 CraftLog("craft key: chain for " .. tostring(item.recipeID) .. " starts with " .. tostring(first.recipeID))
                 CraftItem(key, GetClickAction("click"))
                 return true
             end
         end
     end
-    Print("Nothing is ready to craft.")
+    Print(elsewhere and ("Nothing can be crafted here (" .. elsewhere .. ").") or "Nothing is ready to craft.")
     return false
 end
 
