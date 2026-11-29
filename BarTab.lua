@@ -1059,8 +1059,8 @@ end
 
 -- Drop chances: your own, once you've gathered enough of that kind of node
 -- (settings.nodeStats[node] = { gathers, items = { [name] = { hits, qty } } },
--- across your characters), else the published rate. "(~1%, ~200 more
--- veins)" / "(2.7% of your 112 veins, ~75 more)"; nothing for what a node
+-- across your characters), else the published rate. "(about 1%, about 200
+-- more veins)" / "(2.7% of your 112 veins, about 75 more)"; nothing for what a node
 -- (nearly) always gives.
 NODE_STATS_ENOUGH = 20
 NODE_HITS_ENOUGH = 5
@@ -1090,10 +1090,10 @@ function DropChanceText(node, drop, short)
         if value >= 10 then return ("%d%%"):format(math.floor(value + 0.5)) end
         return (("%.1f%%"):format(value):gsub("%.0%%", "%%"))
     end
-    local text = own and (Percent(chance) .. " of your " .. stats.gathers .. " " .. word) or ("~" .. Percent(chance))
+    local text = own and (Percent(chance) .. " of your " .. stats.gathers .. " " .. word) or ("about " .. Percent(chance))
     if short and short > 0 then
         if perNode > 0 then
-            text = text .. (", ~%d more%s"):format(math.ceil(short / perNode), own and "" or (" " .. word))
+            text = text .. (", about %d more%s"):format(math.ceil(short / perNode), own and "" or (" " .. word))
         else
             text = text .. ", none yet"
         end

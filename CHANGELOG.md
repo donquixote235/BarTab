@@ -2,7 +2,7 @@
 
 ## 1.60.1.22
 
-- Drop chances on gathering node tooltips: "BarTab: Malachite 0/2 for Gemmed Copper Boots (~1%, ~200 more veins)", from published WoW Forever rates (Wowhead's gathering counts), with what you've found so far. BarTab counts what each kind of node gives you, across your characters; once you've gathered 20 of a kind and found something 5 times, your own rate replaces the published one ("4.8% of your 125 veins, ~42 more"). Copper Veins also list Pyrite. Nothing is added for what a node nearly always gives.
+- Drop chances on gathering node tooltips: "BarTab: Malachite 0/2 for Gemmed Copper Boots (about 1%, about 200 more veins)", from published WoW Forever rates (Wowhead's gathering counts), with what you've found so far. BarTab counts what each kind of node gives you, across your characters; once you've gathered 20 of a kind and found something 5 times, your own rate replaces the published one ("4.8% of your 125 veins, about 42 more"). Copper Veins also list Pyrite. Nothing is added for what a node nearly always gives.
 - Gathering node tooltips name the item on each line ("BarTab: Malachite 0/2 for Gemmed Copper Boots"), since a vein can drop several things a bar uses.
 
 ## 1.60.1.21
