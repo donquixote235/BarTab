@@ -8960,13 +8960,14 @@ function ItemBindsOnPickup(itemID)
 end
 
 -- Recipes a character knows that make something: { { itemID, entry } }, sorted.
-function CraftableBy(character, search)
+function CraftableBy(character, search, profession)
     local list = {}
     local wanted = search and search ~= "" and string.lower(search) or nil
     for itemID, entry in pairs((settings.producers and settings.producers[character]) or {}) do
         local name = entry.name or GetItemNameByID(itemID) or entry.recipeName or ("item " .. itemID)
-        if not wanted or string.find(string.lower(name), wanted, 1, true)
-            or string.find(string.lower(entry.recipeName or ""), wanted, 1, true) then
+        if (not profession or entry.profession == profession) and (not wanted
+            or string.find(string.lower(name), wanted, 1, true)
+            or string.find(string.lower(entry.recipeName or ""), wanted, 1, true)) then
             list[#list + 1] = { itemID = itemID, entry = entry, name = name }
         end
     end
@@ -9051,8 +9052,34 @@ local function RequestRow(frame, index)
     row.text:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
     row.text:SetJustifyH("LEFT")
     if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    -- Hover: the item's own tooltip, as in your bags.
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+        if not self.itemID then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if GameTooltip.SetItemByID then
+            GameTooltip:SetItemByID(self.itemID)
+        else
+            GameTooltip:SetHyperlink("item:" .. self.itemID)
+        end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.rows[index] = row
     return row
+end
+
+-- The professions BarTab has seen a character's recipes for, sorted.
+function CrafterProfessions(character)
+    local seen, list = {}, {}
+    for _, entry in pairs((settings.producers and settings.producers[character]) or {}) do
+        if entry.profession and not seen[entry.profession] then
+            seen[entry.profession] = true
+            list[#list + 1] = entry.profession
+        end
+    end
+    table.sort(list)
+    return list
 end
 
 -- Your other characters who have recipes BarTab has seen.
@@ -9091,7 +9118,7 @@ function ShowRequestWindow()
         frame.title:SetPoint("TOP", 0, -6)
         frame.title:SetText("BarTab: craft requests")
         frame.who = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.who:SetSize(190, 22)
+        frame.who:SetSize(140, 22)
         frame.who:SetPoint("TOPLEFT", 16, -30)
         frame.who:SetScript("OnClick", function()
             local list = RequestCrafters()
@@ -9099,11 +9126,25 @@ function ShowRequestWindow()
             local index = 1
             for i, key in ipairs(list) do if key == frame.crafter then index = i end end
             frame.crafter = list[index % #list + 1]
+            frame.profession = nil
+            frame.page = 1
+            DrawRequestWindow()
+        end)
+        -- Which of the crafter's professions: all, or one.
+        frame.prof = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.prof:SetSize(140, 22)
+        frame.prof:SetPoint("LEFT", frame.who, "RIGHT", 4, 0)
+        frame.prof:SetScript("OnClick", function()
+            local choices = { false }
+            for _, name in ipairs(CrafterProfessions(frame.crafter)) do choices[#choices + 1] = name end
+            local index = 1
+            for i, choice in ipairs(choices) do if choice == (frame.profession or false) then index = i end end
+            frame.profession = choices[index % #choices + 1] or nil
             frame.page = 1
             DrawRequestWindow()
         end)
         frame.search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-        frame.search:SetSize(170, 20)
+        frame.search:SetSize(118, 20)
         frame.search:SetPoint("TOPRIGHT", -20, -31)
         frame.search:SetAutoFocus(false)
         frame.search:SetScript("OnTextChanged", function() frame.page = 1 Safe("requests", DrawRequestWindow)() end)
@@ -9139,10 +9180,16 @@ function DrawRequestWindow()
     for _, key in ipairs(crafters) do if key == frame.crafter then valid = true end end
     if not valid then frame.crafter = crafters[1] end
     frame.who:SetText(frame.crafter and ("Crafter: " .. CharacterName(frame.crafter)) or "No other crafters seen")
+    local professions = frame.crafter and CrafterProfessions(frame.crafter) or {}
+    local known = false
+    for _, name in ipairs(professions) do if name == frame.profession then known = true end end
+    if not known then frame.profession = nil end
+    frame.prof:SetText(frame.profession or "All professions")
+    if frame.prof.SetEnabled then frame.prof:SetEnabled(#professions > 1) end
     local lines = {}
     -- What the chosen character can make.
     if frame.crafter then
-        local list = CraftableBy(frame.crafter, frame.search:GetText())
+        local list = CraftableBy(frame.crafter, frame.search:GetText(), frame.profession)
         local pages = math.max(1, math.ceil(#list / REQUEST_LIST_ROWS))
         frame.page = math.min(frame.page or 1, pages)
         local first = (frame.page - 1) * REQUEST_LIST_ROWS + 1
@@ -9151,6 +9198,7 @@ function DrawRequestWindow()
             local crafter = frame.crafter
             lines[#lines + 1] = { text = craft.name .. "  |cff808080(" .. (craft.entry.profession or "?")
                 .. (ItemBindsOnPickup(craft.itemID) and ", binds when picked up" or "") .. ")|r",
+                itemID = craft.itemID,
                 button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
         end
         frame.pageText = (#list == 0) and "No recipes match." or (pages > 1 and ("Page " .. frame.page .. " of " .. pages) or "")
@@ -9176,7 +9224,7 @@ function DrawRequestWindow()
         lines[#lines + 1] = { header = "Your requests" }
         for i = 1, math.min(#mine, REQUEST_MINE_ROWS) do
             local m = mine[i]
-            lines[#lines + 1] = { text = ("%d %s from %s%s"):format(Left(m.request), m.request.item or "?",
+            lines[#lines + 1] = { itemID = m.request.itemID, text = ("%d %s from %s%s"):format(Left(m.request), m.request.item or "?",
                 CharacterName(m.crafter), m.request.bop and "  |cffff8040(binds when picked up)|r" or ""),
                 button = "Cancel", action = function()
                     CraftRequestsFor(m.crafter)[m.key] = nil
@@ -9189,7 +9237,7 @@ function DrawRequestWindow()
         lines[#lines + 1] = { header = "Asked of you" }
         for i = 1, math.min(#asked, REQUEST_MINE_ROWS) do
             local a = asked[i]
-            lines[#lines + 1] = { text = ("%d %s for %s"):format(Left(a.request), a.request.item or "?",
+            lines[#lines + 1] = { itemID = a.request.itemID, text = ("%d %s for %s"):format(Left(a.request), a.request.item or "?",
                 CharacterName(a.request.to)),
                 button = "Decline", action = function()
                     CraftRequestsFor(me)[a.key] = nil
@@ -9206,6 +9254,7 @@ function DrawRequestWindow()
         row:SetPoint("TOPLEFT", line.header and 16 or 22, y)
         row:SetWidth(line.header and 404 or 398)
         row.text:SetText(line.header and ("|cffffd200" .. line.header .. "|r") or line.text)
+        row.itemID = line.itemID
         if line.button then
             row.button:SetText(line.button)
             row.button:SetScript("OnClick", line.action)
