@@ -6635,15 +6635,18 @@ function RecipeClaims()
         end
     end
     table.sort(order, function(a, b) return a.order < b.order end)
-    -- Two passes. First, in list order, each recipe takes what its whole
-    -- crafts need, as many as your materials make (vendor-bought ones like
-    -- vials don't count: BarTab buys those). Then, in list order again,
-    -- each takes what's left toward its goal. So a recipe that can't be
-    -- crafted yet (Swim Speed Potion waiting on Swiftthistle) doesn't keep
-    -- the Briarthorn from one below that can (Lesser Healing Potion).
-    -- A recipe left short still shows what you have, noted as going to the
-    -- recipe that can craft now: shared[recipeID][name] = that recipe.
-    local claims, left, shared = {}, {}, {}
+    -- In priority (list) order, each recipe takes what's left toward its
+    -- goal; held[recipeID][name] = the first recipe above that took some,
+    -- for "held for Swim Speed Potion (higher priority)".
+    -- With settings.craftableFirst, a first pass comes before that: in
+    -- priority order, each recipe takes what its whole crafts need, as many
+    -- as your materials make (vendor-bought ones like vials don't count:
+    -- BarTab buys those). So a recipe that can't be crafted yet (Swim Speed
+    -- Potion waiting on Swiftthistle) doesn't keep the Briarthorn from one
+    -- below that can (Lesser Healing Potion). A recipe left short still
+    -- shows what you have, noted as going to the recipe that can craft now:
+    -- shared[recipeID][name] = that recipe.
+    local claims, left, shared, held, takers = {}, {}, {}, {}, {}
     local function Have(recipe, reagent)
         local name = string.lower(reagent.name)
         local bar = recipe.bars[name]
@@ -6652,8 +6655,8 @@ function RecipeClaims()
         return id, bar
     end
     local takenBy = {} -- item -> recipe that took it in the first pass
-    for _, recipe in ipairs(order) do
-        claims[recipe.recipeID] = {}
+    for _, recipe in ipairs(order) do claims[recipe.recipeID] = {} end
+    for _, recipe in ipairs(settings.craftableFirst and order or {}) do
         local reagents = GetRecipeReagents(recipe.recipeID) or {}
         local crafts = recipe.planned
         for _, reagent in ipairs(reagents) do
@@ -6669,7 +6672,10 @@ function RecipeClaims()
                 local take = math.min(left[id], reagent.need * crafts)
                 claims[recipe.recipeID][string.lower(reagent.name)] = take
                 left[id] = left[id] - take
-                if take > 0 then takenBy[id] = recipe.recipeID end
+                if take > 0 then
+                    takenBy[id] = recipe.recipeID
+                    takers[id] = takers[id] or recipe.recipeID
+                end
             end
         end
     end
@@ -6692,8 +6698,14 @@ function RecipeClaims()
             local wanted = bar and (bar.goal or 0) or reagent.need * recipe.planned
             local already = mine[name] or 0
             local take = math.max(0, math.min(left[id], wanted - already))
+            -- Short because a recipe above took some: who.
+            if already + take < wanted and takers[id] and takers[id] ~= recipe.recipeID then
+                held[recipe.recipeID] = held[recipe.recipeID] or {}
+                held[recipe.recipeID][name] = takers[id]
+            end
             left[id] = left[id] - take
             mine[name] = already + take
+            if take > 0 then takers[id] = takers[id] or recipe.recipeID end
             -- Short, and a recipe that can craft now took some: show what
             -- you have (up to the goal), marked as going there.
             if blocked and mine[name] < wanted and takenBy[id] and takenBy[id] ~= recipe.recipeID then
@@ -6707,7 +6719,7 @@ function RecipeClaims()
             end
         end
     end
-    recipeClaims = { time = now, claims = claims, shared = shared }
+    recipeClaims = { time = now, claims = claims, shared = shared, held = held }
     return claims
 end
 
@@ -6718,6 +6730,13 @@ function RecipeShared(recipeID)
     return (recipeClaims and recipeClaims.shared and recipeClaims.shared[recipeID]) or {}
 end
 
+-- Ingredients a recipe is short of because a recipe higher in priority
+-- took them: { [name] = recipeID }.
+function RecipeHeld(recipeID)
+    RecipeClaims()
+    return (recipeClaims and recipeClaims.held and recipeClaims.held[recipeID]) or {}
+end
+
 -- " Copper Bar (you have 6) also goes to recipes above it in your list."
 -- for ingredients you have enough of for one craft that recipes earlier in
 -- your list count first; nil if none.
@@ -6725,13 +6744,25 @@ function ClaimedByEarlierText(recipeID)
     local claims = RecipeClaims()[recipeID]
     if not claims then return nil end
     local parts = {}
+    local held = RecipeHeld(recipeID)
+    local holders = {}
     for _, reagent in ipairs(GetRecipeReagents(recipeID) or {}) do
-        local mine = claims[string.lower(reagent.name)]
+        local name = string.lower(reagent.name)
+        local mine = claims[name]
         if mine and reagent.have >= reagent.need and mine < reagent.need then
             parts[#parts + 1] = ("%s (you have %d; %d left after them)"):format(reagent.name, reagent.have, mine)
+            local holder = held[name] and GetRecipeName(held[name])
+            if holder then holders[holder] = true end
         end
     end
     if #parts == 0 then return nil end
+    local names = {}
+    for holder in pairs(holders) do names[#names + 1] = holder end
+    table.sort(names)
+    if #names > 0 then
+        return " " .. JoinNames(names, 3) .. " (higher priority) " .. (#names == 1 and "uses " or "use ")
+            .. JoinNames(parts, 4) .. "; change priority to use them here."
+    end
     return " Other recipes in your list use " .. JoinNames(parts, 4) .. "."
 end
 
@@ -6906,6 +6937,11 @@ function AddRecipeBarTooltip(item)
             local done = row.count >= row.goal
             GameTooltip:AddDoubleLine(row.name, ("%d / %d"):format(row.count, row.goal), 0.9, 0.9, 0.9,
                 done and 0.3 or 1, done and 1 or 0.5, done and 0.3 or 0.25)
+            local holder = RecipeHeld(item.forRecipe)[string.lower(row.name)]
+            if holder and not shared[string.lower(row.name)] then
+                sharedNotes[#sharedNotes + 1] = ("Your %s is held for %s (higher priority). Change priority to use it here."):format(
+                    row.name, GetRecipeName(holder) or "another recipe")
+            end
             local other = shared[string.lower(row.name)]
             if other then
                 sharedNotes[#sharedNotes + 1] = ("Your %s goes to %s for now, which you can craft."):format(

@@ -421,6 +421,13 @@ function BuildConfigFrame()
         end
     end)
     y = y - 30
+    y = AddCheck(page, y, "Crafts you can make now go first",
+        "Off: recipes get shared materials in priority order (right-click a bar, More > Change priority, or /bartab priority), even one that can't be crafted yet. On: recipes you can make a whole craft of come first, then the rest in priority order, so a recipe waiting on another ingredient doesn't hold what one below could use now.",
+        function() return settings.craftableFirst end,
+        function(v)
+            settings.craftableFirst = v or nil
+            UpdateBars()
+        end)
 
 
     -- Shopping ------------------------------------------------------------
