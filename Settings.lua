@@ -421,8 +421,8 @@ function BuildConfigFrame()
         end
     end)
     y = y - 30
-    y = AddCheck(page, y, "Glow around bars you can craft right here",
-        "A soft gold glow around a bar when a click would craft it where you stand: you have the materials (or can make them first, like smelting the bars for a belt) and you're by the station it needs (an anvil, a forge). A bar missing a station or tool names it in red on its right end either way.",
+    y = AddCheck(page, y, "Glowing border around bars you can craft right here",
+        "A gently glowing gold border around a bar when a click would craft it where you stand: you have the materials (or can make them first, like smelting the bars for a belt) and you're by the station it needs (an anvil, a forge). A bar missing a station or tool names it in red on its right end either way.",
         function() return settings.readyGlow ~= false end,
         function(v)
             settings.readyGlow = (not v) and false or nil

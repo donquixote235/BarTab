@@ -39,7 +39,7 @@ A section only appears when it has something to show.
   first, or only from the bar's menu; optionally using your other professions.
 - A lighter stretch after what you have shows how much more the materials in
   your bags could make, with an alert when it's enough for the rest of the bar.
-- Stations and tools: a bar glows when a click would craft it where you stand
+- Stations and tools: a bar gets a glowing gold border when a click would craft it where you stand
   (materials in hand, or ones you can make first, and by the anvil or forge it
   needs). One missing a station or tool names it in red on its right end, and
   the tooltip lists each ("Requires Anvil"), red if you're not by it, blue if
