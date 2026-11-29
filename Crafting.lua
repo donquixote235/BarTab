@@ -409,9 +409,16 @@ function CraftState(item)
         state.unmet = UnmetRequirements(state.recipeID)
         state.ready = #state.unmet == 0
     end
+    -- Held up only by a station last time, ready now: you walked up to it (or
+    -- lit the fire). A quiet ping, if wanted (settings.stationSound).
+    local wasBlocked = stationBlocked[real.recipeID]
+    stationBlocked[real.recipeID] = (state and not state.ready) and true or nil
+    if state and state.ready and wasBlocked then PlayStationSound() end
     makeableCache[key] = state
     return state or nil
 end
+
+stationBlocked = {} -- recipeID -> true while a station or tool is all it lacks
 
 -- Tooltip: each requirement of the recipe (and of the materials a click would
 -- make first), red when you're not by it or don't carry it, blue when you do.
@@ -479,30 +486,10 @@ function CheckRequirementChanges()
     local now = table.concat(parts, ",")
     if lastRequirementState ~= nil and now ~= lastRequirementState then
         lastRequirementState = now
-        local before = ReadyRecipeSet()
         UpdateBars()
-        -- Walked up to what a bar needed: a quiet ping (settings.stationSound).
-        local after = ReadyRecipeSet()
-        for recipeID in pairs(after) do
-            if not before[recipeID] then
-                PlayStationSound()
-                break
-            end
-        end
         return
     end
     lastRequirementState = now
-end
-
--- Recipes whose bars a click would craft right here, as of the last refresh.
-function ReadyRecipeSet()
-    local set = {}
-    for key, state in pairs(makeableCache or {}) do
-        if type(key) == "string" and key:sub(1, 6) == "state:" and state and state.ready then
-            set[key] = true
-        end
-    end
-    return set
 end
 
 STATION_SOUND = 3175 -- the map ping: soft and short
