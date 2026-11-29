@@ -988,7 +988,8 @@ ShowGroupMenu = function(owner, section, group)
     if section == CRAFT_SECTION and not group then
         table.insert(entries, 1, { "Restock list...", function() Safe("restock", ShowRestock)() end })
         table.insert(entries, 2, { "Craft priority...", function() Safe("priority", ShowPriorityWindow)() end })
-        table.insert(entries, 3, { divider = true })
+        table.insert(entries, 3, { "Craft requests...", function() Safe("requests", ShowRequestWindow)() end })
+        table.insert(entries, 4, { divider = true })
     end
 
     -- A fill-up item's subsection also offers "Focus on".

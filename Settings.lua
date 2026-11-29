@@ -681,6 +681,15 @@ function BuildConfigFrame()
     end)
     y = y - 30
 
+    y = AddHeading(page, y - 6, "Craft requests")
+    y = AddCheck(page, y, "Add bars for crafts my other characters ask for" .. CHARACTER_TAG,
+        "When another character asks this one to craft something (/bartab request), add bars for it, marked with who asked, removed once it's made. Off: just a note at login and the request window. Either way, what you make is offered in the mail window. This character only.",
+        function() return CharSetting("requestBars") ~= false end,
+        function(v)
+            SetCharSetting("requestBars", v and true or false)
+            Safe("requests", SyncRequestBars)()
+        end)
+
     y = AddHeading(page, y - 6, "Bank")
     y = AddCheck(page, y, "Also take out what my other characters need" .. CHARACTER_TAG,
         "At the bank, also offers what your other characters' bars are short of and your bank holds, so you can mail it to them: only what you don't keep for yourself, and only with the mailbox offer on. This character only.",

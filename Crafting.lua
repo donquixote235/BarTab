@@ -1431,7 +1431,8 @@ function NoteRemovedBars()
         for _, item in pairs(trackedItems) do still[item] = true end
         local gone = {}
         for key, saved in pairs(shadow.items) do
-            if not trackedItems[key] and not still[saved.ref] then
+            -- Bars for a craft request come and go with the request: not undo's.
+            if not trackedItems[key] and not still[saved.ref] and not saved.copy.requestFor then
                 gone[#gone + 1] = { key = key, item = saved.copy }
             end
         end
@@ -4667,6 +4668,10 @@ function ItemsToKeep()
         Add(need.itemID, need.name)
         if need.via then Add(need.via.itemID) end
     end
+    -- What you're making for another character.
+    for _, request in pairs((settings.craftRequests and settings.craftRequests[CharacterKey()]) or {}) do
+        Add(request.itemID, request.item)
+    end
     return ids, names
 end
 
@@ -5464,6 +5469,9 @@ function MaterialsInUse()
     for id in pairs((okNeeds and needs) or {}) do Add(id) end
     local okKeep, keep = pcall(MyKeepCounts)
     for id in pairs((okKeep and keep) or {}) do Add(id) end
+    for _, request in pairs((settings.craftRequests and settings.craftRequests[CharacterKey()]) or {}) do
+        Add(request.itemID, request.item)
+    end
     -- What your other characters are short of (and the ore for their bars).
     local okAlts, alts = pcall(AltShortfalls)
     for _, need in ipairs((okAlts and alts) or {}) do
@@ -5964,6 +5972,9 @@ function FindMailSends(allSpare)
         end
         if not merged then sends[#sends + 1] = ask end
     end
+    -- What you made because another character asked (/bartab request).
+    local okCraft, craftSends = pcall(CraftRequestSends, scan)
+    for _, send in ipairs((okCraft and craftSends) or {}) do sends[#sends + 1] = send end
     table.sort(sends, function(a, b)
         if a.to ~= b.to then return a.to < b.to end
         return a.name < b.name
@@ -6486,6 +6497,7 @@ function OnMailSent(success)
     end
     -- (Before the loop below zeroes what each item sent.)
     Safe("requests", NoteRequestsMailed)(letter)
+    Safe("requests", NoteCraftRequestsMailed)(letter)
     settings.mailed = settings.mailed or {}
     local mailed = settings.mailed[letter.character] or { items = {} }
     mailed.time = time and time() or 0
@@ -7263,7 +7275,10 @@ function OfferMailSends(force)
         -- Off, except for what your other characters asked for.
         if mailJob or (InCombatLockdown and InCombatLockdown()) then return end
         local okAsk, asks = pcall(RequestSends)
-        if okAsk and #asks > 0 then ShowMailPrompt(asks) end
+        asks = okAsk and asks or {}
+        local okCraft, made = pcall(CraftRequestSends)
+        for _, send in ipairs((okCraft and made) or {}) do asks[#asks + 1] = send end
+        if #asks > 0 then ShowMailPrompt(asks) end
         return
     end
     -- /bartab mail starts over: a letter left half done (Escape, or the
@@ -8917,4 +8932,415 @@ function RequestNotice()
     table.sort(parts)
     Print("Your other characters asked for " .. JoinNames(parts, 6)
         .. ". BarTab offers it at a mailbox (and takes it out of the bank for you).")
+end
+
+
+-- Craft requests -------------------------------------------------------------------
+-- /bartab request: browse what your other characters can craft (their recipes
+-- as of the last time they opened each profession) and ask one of them to
+-- make something. The crafter gets a note at login and, unless they turn it
+-- off (CharSetting("requestBars")), bars for the crafts, marked "for Ein" and
+-- removed once done. What they make is offered in their mail window
+-- ("requested") and the request clears as it's mailed. Items that bind when
+-- picked up can't be mailed: BarTab warns when you ask.
+-- settings.craftRequests[crafter]["Ein-Realm:2865"] =
+--   { to, recipeID, itemID, item, recipe, profession, count, sent, bop, time }
+
+function CraftRequestsFor(crafter)
+    settings.craftRequests = settings.craftRequests or {}
+    settings.craftRequests[crafter] = settings.craftRequests[crafter] or {}
+    return settings.craftRequests[crafter]
+end
+
+function ItemBindsOnPickup(itemID)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not (getInfo and itemID) then return false end
+    local results = { pcall(getInfo, itemID) }
+    return results[1] and results[15] == 1 or false
+end
+
+-- Recipes a character knows that make something: { { itemID, entry } }, sorted.
+function CraftableBy(character, search)
+    local list = {}
+    local wanted = search and search ~= "" and string.lower(search) or nil
+    for itemID, entry in pairs((settings.producers and settings.producers[character]) or {}) do
+        local name = entry.name or GetItemNameByID(itemID) or entry.recipeName or ("item " .. itemID)
+        if not wanted or string.find(string.lower(name), wanted, 1, true)
+            or string.find(string.lower(entry.recipeName or ""), wanted, 1, true) then
+            list[#list + 1] = { itemID = itemID, entry = entry, name = name }
+        end
+    end
+    table.sort(list, function(a, b)
+        if (a.entry.profession or "") ~= (b.entry.profession or "") then
+            return (a.entry.profession or "") < (b.entry.profession or "")
+        end
+        return a.name < b.name
+    end)
+    return list
+end
+
+function AddCraftRequest(crafter, itemID, count)
+    local entry = settings.producers and settings.producers[crafter] and settings.producers[crafter][itemID]
+    if not entry or not count or count < 1 then return end
+    local me = CharacterKey()
+    local name = entry.name or GetItemNameByID(itemID) or entry.recipeName
+    local key = RequestKey(me, entry.recipeID)
+    local requests = CraftRequestsFor(crafter)
+    local existing = requests[key]
+    requests[key] = { to = me, recipeID = entry.recipeID, itemID = itemID, item = name, recipe = entry.recipeName,
+        profession = entry.profession, count = (existing and existing.count or 0) + count, sent = existing and existing.sent or 0,
+        bop = ItemBindsOnPickup(itemID) or nil, time = time and time() or 0 }
+    Print(("Asked %s for %d %s. They'll see it at login%s."):format(CharacterName(crafter), requests[key].count, name,
+        requests[key].bop and "; it binds when picked up, so they can't mail it to you" or " and can mail it to you"))
+    if requestFrame and requestFrame:IsShown() then Safe("requests", DrawRequestWindow)() end
+end
+
+function AskCraftCount(crafter, itemID)
+    if not (StaticPopupDialogs and StaticPopup_Show) then
+        AddCraftRequest(crafter, itemID, 1)
+        return
+    end
+    local entry = settings.producers[crafter][itemID]
+    local name = entry.name or GetItemNameByID(itemID) or entry.recipeName
+    StaticPopupDialogs.BARTAB_CRAFT_REQUEST = StaticPopupDialogs.BARTAB_CRAFT_REQUEST or {
+        text = "Ask %s to make how many %s?",
+        button1 = "Ask",
+        button2 = CANCEL or "Cancel",
+        hasEditBox = true,
+        maxLetters = 4,
+        OnShow = function(self)
+            local box = self.editBox or self.EditBox
+            if box then box:SetText("1") box:HighlightText() box:SetFocus() end
+        end,
+        OnAccept = function(self, data)
+            local box = self.editBox or self.EditBox
+            AddCraftRequest(data.crafter, data.itemID, math.floor(tonumber(box and box:GetText() or "") or 0))
+        end,
+        EditBoxOnEnterPressed = function(box, data)
+            local parent = box:GetParent()
+            data = data or parent.data
+            AddCraftRequest(data.crafter, data.itemID, math.floor(tonumber(box:GetText()) or 0))
+            parent:Hide()
+        end,
+        EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    local note = ItemBindsOnPickup(itemID)
+        and ("\n\n|cffff8040" .. name .. " binds when picked up: " .. CharacterName(crafter) .. " can't mail it to you.|r") or ""
+    local dialog = StaticPopup_Show("BARTAB_CRAFT_REQUEST", CharacterName(crafter), name .. note,
+        { crafter = crafter, itemID = itemID })
+    if dialog then dialog.data = { crafter = crafter, itemID = itemID } end
+end
+
+-- The request window -----------------------------------------------------------------
+REQUEST_LIST_ROWS = 14
+REQUEST_MINE_ROWS = 6
+
+local function RequestRow(frame, index)
+    local row = frame.rows[index]
+    if row then return row end
+    row = CreateFrame("Frame", nil, frame)
+    row:SetSize(404, 18)
+    row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.button:SetSize(64, 18)
+    row.button:SetPoint("RIGHT", 0, 0)
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text:SetPoint("LEFT", 0, 0)
+    row.text:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
+    row.text:SetJustifyH("LEFT")
+    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    frame.rows[index] = row
+    return row
+end
+
+-- Your other characters who have recipes BarTab has seen.
+function RequestCrafters()
+    local list = {}
+    for _, key in ipairs(OtherCharacters()) do
+        if settings.producers and settings.producers[key] and next(settings.producers[key]) then
+            list[#list + 1] = key
+        end
+    end
+    return list
+end
+
+function ShowRequestWindow()
+    local frame = requestFrame
+    if not frame then
+        local ok
+        ok, frame = pcall(CreateFrame, "Frame", "BarTabRequestFrame", UIParent, "BasicFrameTemplateWithInset")
+        if not ok then
+            frame = CreateFrame("Frame", "BarTabRequestFrame", UIParent, "BackdropTemplate")
+            frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
+                edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+            local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+            close:SetPoint("TOPRIGHT", -4, -4)
+        end
+        frame:SetFrameStrata("DIALOG")
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        frame:SetClampedToScreen(true)
+        tinsert(UISpecialFrames, "BarTabRequestFrame")
+        frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        frame.title:SetPoint("TOP", 0, -6)
+        frame.title:SetText("BarTab: craft requests")
+        frame.who = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.who:SetSize(190, 22)
+        frame.who:SetPoint("TOPLEFT", 16, -30)
+        frame.who:SetScript("OnClick", function()
+            local list = RequestCrafters()
+            if #list == 0 then return end
+            local index = 1
+            for i, key in ipairs(list) do if key == frame.crafter then index = i end end
+            frame.crafter = list[index % #list + 1]
+            frame.page = 1
+            DrawRequestWindow()
+        end)
+        frame.search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        frame.search:SetSize(170, 20)
+        frame.search:SetPoint("TOPRIGHT", -20, -31)
+        frame.search:SetAutoFocus(false)
+        frame.search:SetScript("OnTextChanged", function() frame.page = 1 Safe("requests", DrawRequestWindow)() end)
+        frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        frame.searchLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame.searchLabel:SetPoint("BOTTOMLEFT", frame.search, "TOPLEFT", 0, 1)
+        frame.searchLabel:SetText("Search")
+        frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame.prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.prev:SetSize(50, 18)
+        frame.prev:SetText("Prev")
+        frame.prev:SetScript("OnClick", function() frame.page = math.max(1, (frame.page or 1) - 1) DrawRequestWindow() end)
+        frame.next = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.next:SetSize(50, 18)
+        frame.next:SetText("Next")
+        frame.next:SetScript("OnClick", function() frame.page = (frame.page or 1) + 1 DrawRequestWindow() end)
+        frame.rows = {}
+        frame:SetPoint("CENTER")
+        requestFrame = frame
+    end
+    frame.page = 1
+    DrawRequestWindow()
+    frame:Show()
+    if frame.Raise then frame:Raise() end
+end
+
+function DrawRequestWindow()
+    local frame = requestFrame
+    if not frame then return end
+    local me = CharacterKey()
+    local crafters = RequestCrafters()
+    local valid = false
+    for _, key in ipairs(crafters) do if key == frame.crafter then valid = true end end
+    if not valid then frame.crafter = crafters[1] end
+    frame.who:SetText(frame.crafter and ("Crafter: " .. CharacterName(frame.crafter)) or "No other crafters seen")
+    local lines = {}
+    -- What the chosen character can make.
+    if frame.crafter then
+        local list = CraftableBy(frame.crafter, frame.search:GetText())
+        local pages = math.max(1, math.ceil(#list / REQUEST_LIST_ROWS))
+        frame.page = math.min(frame.page or 1, pages)
+        local first = (frame.page - 1) * REQUEST_LIST_ROWS + 1
+        for i = first, math.min(#list, first + REQUEST_LIST_ROWS - 1) do
+            local craft = list[i]
+            local crafter = frame.crafter
+            lines[#lines + 1] = { text = craft.name .. "  |cff808080(" .. (craft.entry.profession or "?")
+                .. (ItemBindsOnPickup(craft.itemID) and ", binds when picked up" or "") .. ")|r",
+                button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
+        end
+        frame.pageText = (#list == 0) and "No recipes match." or (pages > 1 and ("Page " .. frame.page .. " of " .. pages) or "")
+        frame.pages = pages
+    else
+        frame.pageText = "Open a profession on your other characters once so BarTab knows their recipes."
+        frame.pages = 1
+    end
+    local listCount = #lines
+    -- Your open requests, and what others asked of you.
+    local mine, asked = {}, {}
+    for crafter, requests in pairs(settings.craftRequests or {}) do
+        for key, request in pairs(requests) do
+            if request.to == me then
+                mine[#mine + 1] = { crafter = crafter, key = key, request = request }
+            elseif crafter == me then
+                asked[#asked + 1] = { key = key, request = request }
+            end
+        end
+    end
+    local function Left(request) return math.max(0, request.count - (request.sent or 0)) end
+    if #mine > 0 then
+        lines[#lines + 1] = { header = "Your requests" }
+        for i = 1, math.min(#mine, REQUEST_MINE_ROWS) do
+            local m = mine[i]
+            lines[#lines + 1] = { text = ("%d %s from %s%s"):format(Left(m.request), m.request.item or "?",
+                CharacterName(m.crafter), m.request.bop and "  |cffff8040(binds when picked up)|r" or ""),
+                button = "Cancel", action = function()
+                    CraftRequestsFor(m.crafter)[m.key] = nil
+                    Print(("Cancelled your request to %s for %s."):format(CharacterName(m.crafter), m.request.item or "it"))
+                    DrawRequestWindow()
+                end }
+        end
+    end
+    if #asked > 0 then
+        lines[#lines + 1] = { header = "Asked of you" }
+        for i = 1, math.min(#asked, REQUEST_MINE_ROWS) do
+            local a = asked[i]
+            lines[#lines + 1] = { text = ("%d %s for %s"):format(Left(a.request), a.request.item or "?",
+                CharacterName(a.request.to)),
+                button = "Decline", action = function()
+                    CraftRequestsFor(me)[a.key] = nil
+                    Safe("requests", SyncRequestBars)()
+                    Print(("Declined %s's request for %s."):format(CharacterName(a.request.to), a.request.item or "it"))
+                    DrawRequestWindow()
+                end }
+        end
+    end
+    local y = -58
+    for index, line in ipairs(lines) do
+        local row = RequestRow(frame, index)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", line.header and 16 or 22, y)
+        row:SetWidth(line.header and 404 or 398)
+        row.text:SetText(line.header and ("|cffffd200" .. line.header .. "|r") or line.text)
+        if line.button then
+            row.button:SetText(line.button)
+            row.button:SetScript("OnClick", line.action)
+            row.button:Show()
+        else
+            row.button:Hide()
+        end
+        row:Show()
+        y = y - 19
+        if index == listCount then
+            -- Paging under the recipe list.
+            frame.more:ClearAllPoints()
+            frame.more:SetPoint("TOPLEFT", 22, y - 2)
+            y = y - 22
+        end
+    end
+    if listCount == 0 then
+        frame.more:ClearAllPoints()
+        frame.more:SetPoint("TOPLEFT", 22, -60)
+        if #lines > 0 then
+            for index, line in ipairs(lines) do
+                local row = frame.rows[index]
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", line.header and 16 or 22, -80 - (index - 1) * 19)
+            end
+            y = -80 - #lines * 19
+        else
+            y = -80
+        end
+    end
+    frame.more:SetText(frame.pageText or "")
+    for index = #lines + 1, #frame.rows do frame.rows[index]:Hide() end
+    frame.prev:ClearAllPoints()
+    frame.next:ClearAllPoints()
+    frame.prev:SetPoint("TOPRIGHT", frame.more, "TOPLEFT", 400, 2)
+    frame.next:SetPoint("LEFT", frame.prev, "RIGHT", 4, 0)
+    frame.prev:SetShown((frame.page or 1) > 1)
+    frame.next:SetShown((frame.page or 1) < (frame.pages or 1))
+    frame:SetSize(440, -y + 18)
+end
+
+-- Crafter side ----------------------------------------------------------------------
+-- Bars for what's asked of you (unless turned off): the recipe's ingredients,
+-- sized for the crafts, marked with who asked, counting down and removed
+-- when done. Bars whose request is gone (cancelled, declined) go too.
+function SyncRequestBars()
+    local me = CharacterKey()
+    local requests = CraftRequestsFor(me)
+    local wanted = {}
+    if CharSetting("requestBars") ~= false then
+        local scan = ScanBags()
+        for key, request in pairs(requests) do
+            -- What's made already (in your bags, waiting for the mailbox) counts.
+            local left = math.max(0, request.count - (request.sent or 0) - (scan.byID[request.itemID] or 0))
+            local entry = settings.producers and settings.producers[me] and settings.producers[me][request.itemID]
+            if left > 0 and entry then
+                wanted[request.recipeID] = { key = key, request = request, entry = entry,
+                    crafts = math.ceil(left / math.max(1, entry.qty or 1)) }
+            end
+        end
+    end
+    local changed = false
+    -- Bars for requests that are gone.
+    for key, item in pairs(trackedItems) do
+        if item.requestFor and not wanted[item.recipeID] then
+            trackedItems[key] = nil
+            changed = true
+        end
+    end
+    for recipeID, want in pairs(wanted) do
+        local has = IsTrackedRecipe(recipeID)
+        if not has then
+            local ok, name = pcall(TrackRecipeForAppearance, recipeID, want.request.itemID, want.entry.profession,
+                want.entry.skillLineID, nil, "all", "request", want.crafts)
+            if ok and name then
+                for _, item in pairs(trackedItems) do
+                    if item.recipeID == recipeID and not item.container then
+                        item.requestFor = want.request.to
+                        item.label = (GetRecipeName(recipeID) or name) .. " for " .. CharacterName(want.request.to)
+                        item.countDown = true
+                        item.afterCraft = "untrack"
+                    end
+                end
+                changed = true
+            end
+        end
+    end
+    if changed then UpdateBars() end
+end
+
+-- Crafter: what you've made that's asked for, as mail sends.
+function CraftRequestSends(scan)
+    local list = {}
+    local me = CharacterKey()
+    scan = scan or ScanBags()
+    for _, request in pairs(CraftRequestsFor(me)) do
+        local left = math.max(0, request.count - (request.sent or 0))
+        local have = scan.byID[request.itemID] or 0
+        if left > 0 and have > 0 and not request.bop and request.to ~= me then
+            list[#list + 1] = { to = CharacterName(request.to), character = request.to, itemID = request.itemID,
+                name = request.item or GetItemNameByID(request.itemID) or "item", count = math.min(left, have),
+                note = "requested" }
+        end
+    end
+    return list
+end
+
+-- After a letter: what it carried counts toward requests to that character.
+function NoteCraftRequestsMailed(letter)
+    local requests = CraftRequestsFor(CharacterKey())
+    for key, request in pairs(requests) do
+        if request.to == letter.character then
+            for _, item in ipairs(letter.items or {}) do
+                if item.itemID == request.itemID and (item.sentNow or 0) > 0 then
+                    request.sent = (request.sent or 0) + item.sentNow
+                end
+            end
+            if (request.sent or 0) >= request.count then
+                requests[key] = nil
+                Print(("Done: %s's request for %d %s."):format(CharacterName(request.to), request.count, request.item or "it"))
+            end
+        end
+    end
+    Safe("requests", SyncRequestBars)()
+end
+
+function CraftRequestNotice()
+    local parts = {}
+    for _, request in pairs(CraftRequestsFor(CharacterKey())) do
+        local left = math.max(0, request.count - (request.sent or 0))
+        if left > 0 then parts[#parts + 1] = left .. " " .. (request.item or "?") .. " for " .. CharacterName(request.to) end
+    end
+    if #parts == 0 then return end
+    table.sort(parts)
+    Print("Craft requests from your other characters: " .. JoinNames(parts, 6)
+        .. (CharSetting("requestBars") ~= false and ". Their bars are in your list." or ".")
+        .. " /bartab request to see or decline them.")
 end

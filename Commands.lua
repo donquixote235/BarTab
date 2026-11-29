@@ -56,6 +56,7 @@ HELP_TOPICS = {
         "  At a vendor that sells what your recipes are short of (thread, dye, vials), BarTab asks to buy it.",
         "  At your bank, it offers to take out what your bars are short of (" .. cmd("/bartab bank") .. " asks again) and to put away materials no bar needs (" .. cmd("/bartab bank put") .. ").",
         "  At a vendor, it offers to sell what you crafted that nothing needs (" .. cmd("/bartab sell") .. ").",
+        "  " .. cmd("/bartab request") .. " asks your other characters to craft something for you.",
         "  " .. cmd("/bartab restock") .. " shows what your bars are short of and where to get it; " .. cmd("/bartab ask") .. " asks your other characters to send it.",
         "  At a mailbox, it offers to mail your other characters what their bars need and you have spare (" .. cmd("/bartab mail") .. "), and to take what they mailed you (" .. cmd("/bartab mail take") .. ").",
         "  Optionally, bars for what your other characters need, so you can gather for them (" .. cmd("/bartab config") .. " > Shopping).",
@@ -556,6 +557,9 @@ SlashCmdList.BARTAB = function(message)
             Safe("restock", ShowRestock)()
         end
 
+    elseif command == "request" or command == "requests" then
+        Safe("requests", ShowRequestWindow)()
+
     elseif command == "priority" then
         Safe("priority", ShowPriorityWindow)()
 
@@ -726,6 +730,8 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         C_Timer.After(8, function()
             Safe("requests", PruneMyRequests)()
             Safe("requests", RequestNotice)()
+            Safe("requests", SyncRequestBars)()
+            Safe("requests", CraftRequestNotice)()
         end)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if arg1 and placeholderPending[arg1] then
