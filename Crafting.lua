@@ -479,10 +479,41 @@ function CheckRequirementChanges()
     local now = table.concat(parts, ",")
     if lastRequirementState ~= nil and now ~= lastRequirementState then
         lastRequirementState = now
+        local before = ReadyRecipeSet()
         UpdateBars()
+        -- Walked up to what a bar needed: a quiet ping (settings.stationSound).
+        local after = ReadyRecipeSet()
+        for recipeID in pairs(after) do
+            if not before[recipeID] then
+                PlayStationSound()
+                break
+            end
+        end
         return
     end
     lastRequirementState = now
+end
+
+-- Recipes whose bars a click would craft right here, as of the last refresh.
+function ReadyRecipeSet()
+    local set = {}
+    for key, state in pairs(makeableCache or {}) do
+        if type(key) == "string" and key:sub(1, 6) == "state:" and state and state.ready then
+            set[key] = true
+        end
+    end
+    return set
+end
+
+STATION_SOUND = 3175 -- the map ping: soft and short
+lastStationSound = 0
+function PlayStationSound(force)
+    if not force and not settings.stationSound then return end
+    if not PlaySound then return end
+    local now = GetTime and GetTime() or 0
+    if not force and now - lastStationSound < 10 then return end
+    lastStationSound = now
+    pcall(PlaySound, (SOUNDKIT and SOUNDKIT.MAP_PING) or STATION_SOUND, "SFX")
 end
 
 function StartRequirementWatch()

@@ -2,6 +2,7 @@
 
 ## 1.60.1.21
 
+- "Ping when I reach a station I can craft at" (Settings > Crafting, off by default): a quiet ping when you walk up to an anvil, forge, cooking fire or other station and a bar becomes ready to craft there. At most once every 10 seconds; ticking it plays the sound.
 - Fixed: "After crafting" (keep, move to Inactive, untrack) set from a bar's right-click menu only applied to that one ingredient's bar, so untracking a recipe after crafting could leave the rest of it behind (Runed Copper Gauntlets still showing its Rough Grinding Stones). It now applies to every bar of the recipe, and bars set up the old way are handled the same: if any of a recipe's bars has the rule, all of them follow it.
 
 ## 1.60.1.20
