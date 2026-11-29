@@ -1031,6 +1031,12 @@ function AddNodeTooltipLines(tooltip, how)
     local title = first and first.GetText and first:GetText()
     if issecretvalue and issecretvalue(title) then return end
     if type(title) ~= "string" then return end
+    local pool = IsFishPool(title)
+    if pool then
+        tooltip.bartabNodeDone = true
+        AddPoolTooltipLines(tooltip, pool)
+        return
+    end
     -- The minimap's tooltip lists every node under the cursor, a line each.
     local drops, seen, nodeName = nil, {}, nil
     for line in title:gmatch("[^\n]+") do
@@ -1117,6 +1123,7 @@ end
 
 function RecordNodeLoot()
     if not lastNode or not GetNumLootItems then return end
+    if IsFishingLoot and IsFishingLoot() then return end
     local now = GetTime and GetTime() or 0
     if now - lastNodeTime > 30 then return end
     -- Only a node's loot, not a mob's. (Each hover or gathering cast counts
@@ -1328,6 +1335,15 @@ function DropSources(item)
             end
         end
     end
+    for key, stats in pairs(settings.fishStats or {}) do
+        local got = stats.items[item]
+        if got then
+            local kind, name = key:match("^(%a+):(.*)$")
+            Add(kind == "zone" and ("Fishing in " .. name) or name,
+                (FishChanceText(stats, item) or ""):gsub("^%(", ""):gsub("%)$", ""),
+                got.qty / math.max(1, stats.catches))
+        end
+    end
     table.sort(list, function(a, b)
         if a.score ~= b.score then return a.score > b.score end
         return a.name < b.name
@@ -1372,6 +1388,82 @@ function AddShortSourceLines(rows)
     end
 end
 
+-- Fishing ----------------------------------------------------------------------
+-- What you catch, by zone and (when you hovered one just before casting) by
+-- kind of pool: settings.fishStats["zone:Durotar"] / ["pool:Oily Blackmouth
+-- School"] = { catches, items = { [item] = { hits, qty } } }, across your
+-- characters. The game doesn't say whether the bobber landed in the pool, so
+-- pool counts are a best guess.
+FISH_POOLS = {
+    ["Floating Wreckage"] = true, ["Floating Debris"] = true, ["Oily Blackmouth School"] = true,
+    ["Firefin Snapper School"] = true, ["Sagefish School"] = true, ["Greater Sagefish School"] = true,
+    ["Stonescale Eel Swarm"] = true, ["School of Deviate Fish"] = true, ["Patch of Elemental Water"] = true,
+    ["Schooner Wreckage"] = true, ["Waterlogged Wreckage"] = true, ["Bloodsail Wreckage"] = true,
+    ["Muddy Churning Waters"] = true, ["Lesser Floating Debris"] = true, ["Lesser Oily Blackmouth School"] = true,
+    ["Lesser Firefin Snapper School"] = true, ["Lesser Sagefish School"] = true,
+}
+lastPool, lastPoolTime, lastFishCast, fishCastPool = nil, 0, 0, nil
+
+function IsFishPool(name)
+    return type(name) == "string" and FISH_POOLS[PlainNodeName(name)] and PlainNodeName(name) or nil
+end
+
+function RecordFishingLoot()
+    if not (IsFishingLoot and IsFishingLoot()) or not GetNumLootItems then return end
+    local items = {}
+    for slot = 1, GetNumLootItems() do
+        local isItem = not GetLootSlotType or GetLootSlotType(slot) == 1
+        local _, name, quantity = GetLootSlotInfo(slot)
+        if issecretvalue and (issecretvalue(name) or issecretvalue(quantity)) then return end
+        if isItem and type(name) == "string" and name ~= "" then
+            items[name] = (items[name] or 0) + (tonumber(quantity) or 1)
+        end
+    end
+    if not next(items) then return end
+    local zone = GetZoneText and GetZoneText()
+    if issecretvalue and issecretvalue(zone) then zone = nil end
+    local keys = {}
+    if type(zone) == "string" and zone ~= "" then keys[#keys + 1] = "zone:" .. zone end
+    local now = GetTime and GetTime() or 0
+    if fishCastPool and now - lastFishCast < 40 then keys[#keys + 1] = "pool:" .. fishCastPool end
+    settings.fishStats = settings.fishStats or {}
+    for _, key in ipairs(keys) do
+        local stats = settings.fishStats[key] or { catches = 0, items = {} }
+        settings.fishStats[key] = stats
+        stats.catches = stats.catches + 1
+        for name, quantity in pairs(items) do
+            local got = stats.items[name] or { hits = 0, qty = 0 }
+            got.hits, got.qty = got.hits + 1, got.qty + quantity
+            stats.items[name] = got
+        end
+    end
+end
+
+-- "(4 from 11 catches)", "(60% of your 25 catches, about 3 more)".
+function FishChanceText(stats, item, short)
+    local got = stats and stats.items[item]
+    if not got or stats.catches <= 0 then return nil end
+    if stats.catches < MOB_STATS_ENOUGH then
+        return ("(%d from %d %s)"):format(got.qty, stats.catches, stats.catches == 1 and "catch" or "catches")
+    end
+    local chance = got.hits / stats.catches * 100
+    local text = (chance >= 10 and ("%d%%"):format(math.floor(chance + 0.5))
+        or (("%.1f%%"):format(chance):gsub("%.0%%", "%%"))) .. " of your " .. stats.catches .. " catches"
+    local per = got.qty / stats.catches
+    if short and short > 0 and per > 0 then text = text .. (", about %d more"):format(math.ceil(short / per)) end
+    return "(" .. text .. ")"
+end
+
+-- Hovering a pool: what it has given you that your bars need.
+function AddPoolTooltipLines(tooltip, pool)
+    lastPool, lastPoolTime = pool, GetTime and GetTime() or 0
+    local stats = settings.fishStats and settings.fishStats["pool:" .. pool]
+    if not stats then return end
+    for item in pairs(stats.items) do
+        AddItemTooltipLines(tooltip, item, nil, true, function(_, short) return FishChanceText(stats, item, short) end)
+    end
+end
+
 nodeWatcher = CreateFrame("Frame")
 nodeWatcher:RegisterEvent("LOOT_OPENED")
 -- (Not the combat log: this client blocks addons from it, with a warning.)
@@ -1383,6 +1475,7 @@ nodeWatcher:SetScript("OnEvent", function(_, event, unit, target, _, spellID)
     if event == "LOOT_OPENED" then
         Safe("node loot", RecordNodeLoot)()
         Safe("creature loot", RecordCreatureLoot)()
+        Safe("fishing loot", RecordFishingLoot)()
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         pcall(NoteCreatureUnit, "mouseover")
     elseif event == "PLAYER_TARGET_CHANGED" then
@@ -1394,6 +1487,10 @@ nodeWatcher:SetScript("OnEvent", function(_, event, unit, target, _, spellID)
         local spellName = spellID and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID))
             or (GetSpellInfo and GetSpellInfo(spellID)))
         if Readable(spellName) == "Skinning" then lastSkinCast = GetTime() end
+        if Readable(spellName) == "Fishing" then
+            lastFishCast = GetTime()
+            fishCastPool = (lastPool and GetTime() - lastPoolTime < 30) and lastPool or nil
+        end
         if issecretvalue and issecretvalue(target) then return end
         if type(target) == "string" and NodeDrops(target) then
             NoteNodeSeen((PlainNodeName(target):gsub("^Ooze Covered ", "")))

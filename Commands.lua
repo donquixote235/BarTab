@@ -588,13 +588,18 @@ SlashCmdList.BARTAB = function(message)
         if not what then
             Print("/bartab drops reset forgets every drop count; /bartab drops reset Copper Vein (or a creature's name) just that one.")
         elseif what == "" then
-            settings.nodeStats, settings.mobStats = nil, nil
-            Print("Forgot all drop counts (veins, herbs and creatures). Node tooltips use the published rates again.")
+            settings.nodeStats, settings.mobStats, settings.fishStats = nil, nil, nil
+            Print("Forgot all drop counts (veins, herbs, creatures and fishing). Node tooltips use the published rates again.")
         else
             local found
-            for _, list in ipairs({ settings.nodeStats or {}, settings.mobStats or {} }) do
+            for _, list in ipairs({ settings.nodeStats or {}, settings.mobStats or {}, settings.fishStats or {} }) do
                 for name in pairs(list) do
-                    if string.lower(name) == string.lower(what) then list[name] = nil; found = name end
+                    local plain = name:gsub("^%a+:", "")
+                    if string.lower(name) == string.lower(what) or string.lower(plain) == string.lower(what)
+                        or "fishing in " .. string.lower(plain) == string.lower(what) then
+                        list[name] = nil
+                        found = name:gsub("^zone:", "Fishing in "):gsub("^pool:", "")
+                    end
                 end
             end
             Print(found and ("Forgot the drop counts for " .. found .. ".") or ("No drop counts for " .. what .. "."))

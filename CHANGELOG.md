@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.23
+
+- Fishing: BarTab counts what you catch, by zone and, when you hovered a fishing pool just before casting, by kind of pool, across your characters. Bar tooltips list it under "Drops from:" ("Fishing in Durotar (5 from 7 catches)", "Oily Blackmouth School (60% of your 25 catches, about 3 more)"), and hovering a pool shows what it has given you that your bars need. (The game doesn't say whether the bobber landed in the pool, so pool counts are a best guess.) `/bartab drops reset Fishing in Durotar` or a pool's name forgets one.
+
 ## 1.60.1.22
 
 - Where to get it: a bar's tooltip lists where its material drops, best first: "Drops from: Copper Vein (about 1%; 0 in your 4), Tin Vein (about 1.2%)…", or "Elder Mottled Boar (1 from 1 looted)", from the published vein rates and your own counts. A recipe bar gives a line per material it's short of ("Malachite from: Copper Vein (about 1%)").
