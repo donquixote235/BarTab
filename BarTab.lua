@@ -1145,13 +1145,175 @@ function RecordNodeLoot()
     lastNode = nil
 end
 
+-- Creatures ----------------------------------------------------------------------
+-- What creatures drop, from your own loot (there's no published table):
+-- settings.mobStats[name] = { loots, kills, skins, items = { [item] = { hits,
+-- qty } }, skinItems = { ... } }, across your characters. Kills come from the
+-- combat log when the game lets addons read it; otherwise chances are of the
+-- corpses you looted (a corpse with nothing on it never opens a loot window).
+-- Skinning is counted apart from the corpse.
+MOB_STATS_ENOUGH = 20
+mobNames = {}       -- creature GUID -> name, from mouseover, target and nameplates
+mobNameCount = 0
+lootedCorpses = {}  -- GUID -> true: each corpse (and each skinning) counted once
+skinnedCorpses = {}
+lastSkinCast = 0
+
+local function Readable(value)
+    if issecretvalue and issecretvalue(value) then return nil end
+    return value
+end
+
+function NoteCreatureUnit(unit)
+    if not (UnitGUID and UnitName) then return end
+    local guid, name = Readable(UnitGUID(unit)), Readable(UnitName(unit))
+    if type(guid) ~= "string" or type(name) ~= "string" or not guid:find("^Creature") then return end
+    if not mobNames[guid] then
+        mobNameCount = mobNameCount + 1
+        if mobNameCount > 500 then mobNames, mobNameCount = {}, 1 end
+    end
+    mobNames[guid] = name
+end
+
+function CreatureNameFor(guid)
+    if mobNames[guid] then return mobNames[guid] end
+    for _, unit in ipairs({ "target", "mouseover", "focus" }) do
+        if UnitGUID and Readable(UnitGUID(unit)) == guid then return Readable(UnitName(unit)) end
+    end
+    return nil
+end
+
+function RecordCreatureLoot()
+    if not (GetNumLootItems and GetLootSourceInfo) then return end
+    local skinning = GetTime and (GetTime() - lastSkinCast) < 6
+    local byCorpse = {}
+    for slot = 1, GetNumLootItems() do
+        local guid = Readable(GetLootSourceInfo(slot))
+        local isItem = not GetLootSlotType or GetLootSlotType(slot) == 1
+        if type(guid) == "string" and guid:find("^Creature") and isItem then
+            local _, name, quantity = GetLootSlotInfo(slot)
+            name, quantity = Readable(name), Readable(quantity)
+            if type(name) == "string" and name ~= "" then
+                byCorpse[guid] = byCorpse[guid] or {}
+                byCorpse[guid][name] = (byCorpse[guid][name] or 0) + (tonumber(quantity) or 1)
+            end
+        elseif type(guid) == "string" and guid:find("^Creature") then
+            byCorpse[guid] = byCorpse[guid] or {} -- money only: still a loot
+        end
+    end
+    for guid, items in pairs(byCorpse) do
+        local seen = skinning and skinnedCorpses or lootedCorpses
+        local name = CreatureNameFor(guid)
+        if name and not seen[guid] then
+            seen[guid] = true
+            settings.mobStats = settings.mobStats or {}
+            local stats = settings.mobStats[name] or { loots = 0, skins = 0, items = {}, skinItems = {} }
+            settings.mobStats[name] = stats
+            local list
+            if skinning then
+                stats.skins, list = (stats.skins or 0) + 1, stats.skinItems
+            else
+                stats.loots, list = stats.loots + 1, stats.items
+            end
+            for item, quantity in pairs(items) do
+                local got = list[item] or { hits = 0, qty = 0 }
+                got.hits, got.qty = got.hits + 1, got.qty + quantity
+                list[item] = got
+            end
+        end
+    end
+end
+
+-- Kills, from the combat log, if the game lets addons read it.
+function RecordKill()
+    if not CombatLogGetCurrentEventInfo then return end
+    local _, subEvent, _, sourceGUID, _, _, _, destGUID, destName = CombatLogGetCurrentEventInfo()
+    subEvent, sourceGUID, destGUID, destName = Readable(subEvent), Readable(sourceGUID), Readable(destGUID), Readable(destName)
+    if subEvent ~= "PARTY_KILL" or type(destName) ~= "string" or type(destGUID) ~= "string" then return end
+    if not destGUID:find("^Creature") then return end
+    if sourceGUID ~= UnitGUID("player") and sourceGUID ~= UnitGUID("pet") then return end
+    settings.mobStats = settings.mobStats or {}
+    local stats = settings.mobStats[destName] or { loots = 0, skins = 0, items = {}, skinItems = {} }
+    settings.mobStats[destName] = stats
+    stats.kills = (stats.kills or 0) + 1
+    mobNames[destGUID] = destName
+end
+
+-- "(4 from 9 kills)", "(41% of your 23 kills, about 3 more)",
+-- "(skinned: 80% of your 15, about 2 more)".
+function CreatureChanceText(stats, item, short, skinned)
+    local got = (skinned and stats.skinItems or stats.items)[item]
+    if not got then return nil end
+    local count, word
+    if skinned then
+        count, word = stats.skins or 0, nil
+    elseif stats.kills and stats.kills >= stats.loots then
+        count, word = stats.kills, "kills"
+    else
+        count, word = stats.loots, "looted"
+    end
+    if count <= 0 then return nil end
+    local prefix = skinned and "skinned: " or ""
+    local of = word and (" " .. word) or ""
+    if count < MOB_STATS_ENOUGH then
+        return ("(%d from %d %s)"):format(got.qty, count, skinned and "skinned" or word)
+    end
+    local chance = got.hits / count * 100
+    if chance >= 95 then return nil end
+    local text = ("%s%s of your %d%s"):format(prefix,
+        chance >= 10 and ("%d%%"):format(math.floor(chance + 0.5)) or (("%.1f%%"):format(chance):gsub("%.0%%", "%%")),
+        count, of)
+    local perCorpse = got.qty / count
+    if short and short > 0 and perCorpse > 0 then
+        text = text .. (", about %d more"):format(math.ceil(short / perCorpse))
+    end
+    return "(" .. text .. ")"
+end
+
+function AddCreatureTooltipLines(tooltip)
+    if settings.itemTooltips == false or not tooltip or tooltip.bartabMobDone then return end
+    if not (tooltip.GetUnit and settings.mobStats) then return end
+    local _, unit = tooltip:GetUnit()
+    unit = Readable(unit)
+    if not unit or (UnitIsPlayer and UnitIsPlayer(unit)) then return end
+    local name = Readable(UnitName(unit))
+    local stats = type(name) == "string" and settings.mobStats[name]
+    if not stats then return end
+    tooltip.bartabMobDone = true
+    NoteCreatureUnit(unit)
+    for item in pairs(stats.items) do
+        AddItemTooltipLines(tooltip, item, nil, true, function(_, short) return CreatureChanceText(stats, item, short) end)
+    end
+    for item in pairs(stats.skinItems or {}) do
+        if not stats.items[item] then
+            AddItemTooltipLines(tooltip, item, nil, true, function(_, short) return CreatureChanceText(stats, item, short, true) end)
+        end
+    end
+end
+
 nodeWatcher = CreateFrame("Frame")
 nodeWatcher:RegisterEvent("LOOT_OPENED")
-pcall(nodeWatcher.RegisterEvent, nodeWatcher, "UNIT_SPELLCAST_SENT")
-nodeWatcher:SetScript("OnEvent", function(_, event, unit, target)
+for _, event in ipairs({ "UNIT_SPELLCAST_SENT", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED",
+    "NAME_PLATE_UNIT_ADDED", "COMBAT_LOG_EVENT_UNFILTERED" }) do
+    pcall(nodeWatcher.RegisterEvent, nodeWatcher, event)
+end
+nodeWatcher:SetScript("OnEvent", function(_, event, unit, target, _, spellID)
     if event == "LOOT_OPENED" then
         Safe("node loot", RecordNodeLoot)()
+        Safe("creature loot", RecordCreatureLoot)()
+    elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
+        pcall(RecordKill)
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        pcall(NoteCreatureUnit, "mouseover")
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        pcall(NoteCreatureUnit, "target")
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        pcall(NoteCreatureUnit, unit)
     elseif event == "UNIT_SPELLCAST_SENT" and unit == "player" then
+        spellID = Readable(spellID)
+        local spellName = spellID and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID))
+            or (GetSpellInfo and GetSpellInfo(spellID)))
+        if Readable(spellName) == "Skinning" then lastSkinCast = GetTime() end
         if issecretvalue and issecretvalue(target) then return end
         if type(target) == "string" and NodeDrops(target) then
             NoteNodeSeen((PlainNodeName(target):gsub("^Ooze Covered ", "")))
@@ -1160,8 +1322,19 @@ nodeWatcher:SetScript("OnEvent", function(_, event, unit, target)
 end)
 
 if GameTooltip and GameTooltip.HookScript then
-    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
-    pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self, "show") end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self)
+        self.bartabNodeDone, self.bartabMobDone = nil, nil
+    end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self)
+        pcall(AddNodeTooltipLines, self, "show")
+        pcall(AddCreatureTooltipLines, self)
+    end)
+end
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
+    and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip)
+        if tooltip == GameTooltip then pcall(AddCreatureTooltipLines, tooltip) end
+    end)
 end
 -- The minimap can change the text of a tooltip that's already showing.
 if hooksecurefunc and GameTooltip then

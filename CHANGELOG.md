@@ -2,6 +2,7 @@
 
 ## 1.60.1.22
 
+- Creature drops: hovering a creature you've looted before adds BarTab lines for what it dropped that your bars need, from your own loot across your characters: "BarTab: Chunk of Boar Meat 0/3 for Roasted Boar Meat (3 from 6 looted)", then after 20, "(35% of your 26 looted, about 9 more)". Skinning is counted apart ("2 from 1 skinned"). Kills come from the combat log when the game shares it; otherwise chances are of the corpses you looted.
 - Drop chances on gathering node tooltips: "BarTab: Malachite 0/2 for Gemmed Copper Boots (about 1%, about 200 more veins)", from published WoW Forever rates (Wowhead's gathering counts), with what you've found so far. BarTab counts what each kind of node gives you, across your characters; once you've gathered 20 of a kind and found something 5 times, your own rate replaces the published one ("4.8% of your 125 veins, about 42 more"). Copper Veins also list Pyrite. Nothing is added for what a node nearly always gives.
 - Gathering node tooltips name the item on each line ("BarTab: Malachite 0/2 for Gemmed Copper Boots"), since a vein can drop several things a bar uses.
 
