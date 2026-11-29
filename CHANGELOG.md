@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.21
+
+- Fixed: "After crafting" (keep, move to Inactive, untrack) set from a bar's right-click menu only applied to that one ingredient's bar, so untracking a recipe after crafting could leave the rest of it behind (Runed Copper Gauntlets still showing its Rough Grinding Stones). It now applies to every bar of the recipe, and bars set up the old way are handled the same: if any of a recipe's bars has the rule, all of them follow it.
+
 ## 1.60.1.20
 
 - Stations and tools: a bar gets a gold border (gently pulsing, with a dark outline so it shows on light ground) when a click would craft it where you stand: you have the materials, or can make them first, and you're by what the next step needs (at a forge with ore for a belt's bars, it gets the border: the click smelts). A bar whose next step needs a station or tool you're not by names it in red on its right end ("Anvil"). The tooltip lists each requirement, "Requires Anvil", "Requires Forge (for Copper Bar)", red if you're not by it and blue if you are. It updates as you walk. Clicking where a requirement isn't met says so instead of trying; a chain makes its materials at the forge, then says "Materials made. Copper Chain Belt requires Anvil". The craft-next key skips what can't be made where you are. "Glowing border around bars you can craft right here" (Settings > Crafting) turns the border off.

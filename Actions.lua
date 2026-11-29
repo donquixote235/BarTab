@@ -553,7 +553,7 @@ ShowItemMenu = function(owner, itemKey)
         entries[#entries + 1] = { "Open recipe", function() OpenBarRecipe(itemKey) end }
         local craftsEntry = IsOutputBar(item) and GoalCraftsMenuEntry(item) or CraftsMenuEntry(item)
         if craftsEntry then entries[#entries + 1] = craftsEntry end
-        rules[#rules + 1] = AfterCraftMenuEntry(item)
+        rules[#rules + 1] = AfterCraftMenuEntry(item, true)
         rules[#rules + 1] = StopMenuEntry(item)
         rules[#rules + 1] = { divider = true }
         if not IsOutputBar(item) then

@@ -842,9 +842,20 @@ function AfterCraftDone(recipeID, reason)
             end
         end
     end
+    -- The rule is the recipe's: if any of its bars has one, it applies to
+    -- them all (set from one bar before 1.60.1.21, it could be on just one
+    -- ingredient's bar, leaving the rest of the recipe behind).
+    local mode
+    for _, item in pairs(trackedItems) do
+        if item.recipeID == recipeID and not item.container then
+            if item.afterCraft == "untrack" then mode = "untrack"
+            elseif item.afterCraft == "inactive" and not mode then mode = "inactive" end
+        end
+    end
     local moved, removed, name = 0, 0, nil
     for key, item in pairs(trackedItems) do
         if item.recipeID == recipeID and not item.container then
+            item.afterCraft = mode
             if item.afterCraft == "untrack" then
                 trackedItems[key] = nil
                 removed = removed + 1
@@ -876,8 +887,9 @@ function AfterCraftDone(recipeID, reason)
     if restart then RestartCountdown(recipeID) end
 end
 
--- Right-click submenu for a recipe bar. allBars (from the profession
--- window's BarTab button): set it on every bar of the recipe.
+-- Right-click submenu for a recipe bar. allBars: set it on every bar of the
+-- recipe (the rule is about the recipe, so the bar menu and the profession
+-- window's BarTab button both do).
 function AfterCraftMenuEntry(item, allBars)
     local current = item.afterCraft or "keep"
     local choices = {}
