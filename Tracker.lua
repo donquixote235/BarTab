@@ -1031,11 +1031,16 @@ end
 -- "Thick Armor Kit" with its difficulty marking.
 function MarkedName(item)
     local name = DisplayName(item)
-    local mode = settings.difficultyMark or "arrows"
     local recipeID = item.recipeID or item.forRecipe
-    if mode == "none" or not recipeID or item.container then return name end
-    local color = RecipeColorForDisplay(recipeID)
-    if not color then return name end
+    if not recipeID or item.container then return name end
+    return MarkWithColor(name, RecipeColorForDisplay(recipeID))
+end
+
+-- A name with a recipe color's marking (settings.difficultyMark): the
+-- profession window's skill-up arrows, or the name in that color.
+function MarkWithColor(name, color)
+    local mode = settings.difficultyMark or "arrows"
+    if mode == "none" or not color then return name end
     if mode == "color" then
         return "|c" .. (COLOR_CODES[color] or "ffffffff") .. name .. "|r"
     end

@@ -2322,6 +2322,9 @@ function ScanProducers()
                     name = GetItemNameByID(output),
                     category = C_TradeSkillUI.GetCategoryInfo and CategoryName(info.categoryID) or nil,
                     position = position,
+                    -- Its color for this character's skill now (orange..gray).
+                    color = DIFFICULTY_COLORS[info.relativeDifficulty ~= nil and info.relativeDifficulty
+                        or info.difficulty or -1],
                 }
             end
         end
@@ -8981,7 +8984,10 @@ function CraftableBy(character, search, profession)
         if (not profession or entry.profession == profession) and (not wanted
             or string.find(string.lower(name), wanted, 1, true)
             or string.find(string.lower(entry.recipeName or ""), wanted, 1, true)) then
-            list[#list + 1] = { itemID = itemID, entry = entry, name = name }
+            -- The color the crafter last saw (the scan, or their bars).
+            local seen = settings.recipeColors and settings.recipeColors[character]
+            list[#list + 1] = { itemID = itemID, entry = entry, name = name,
+                color = entry.color or (seen and seen[entry.recipeID]) }
         end
     end
     -- Profession, then category in the profession window's order (where its
@@ -9002,6 +9008,10 @@ function CraftableBy(character, search, profession)
             if categoryFirst[ka] ~= categoryFirst[kb] then return categoryFirst[ka] < categoryFirst[kb] end
             return ka < kb
         end
+        -- Orange first, then yellow, green, gray (the colors as of the
+        -- crafter's last look at the profession), then the window's order.
+        local ra, rb = COLOR_RANK[a.color or ""] or 5, COLOR_RANK[b.color or ""] or 5
+        if ra ~= rb then return ra < rb end
         local pa, pb = a.entry.position or math.huge, b.entry.position or math.huge
         if pa ~= pb then return pa < pb end
         return a.name < b.name
@@ -9347,8 +9357,10 @@ function DrawRequestWindow()
                     .. "|r  |cff808080(" .. counts[craft.section] .. ")|r", key = key }
             end
             if searching or not frame.collapsed[key] then
+                local okMark, marked = pcall(MarkWithColor, craft.name, craft.color)
                 all[#all + 1] = { itemID = craft.itemID,
-                    text = craft.name .. (ItemBindsOnPickup(craft.itemID) and "  |cffff8040(binds when picked up)|r" or ""),
+                    text = (okMark and marked or craft.name)
+                        .. (ItemBindsOnPickup(craft.itemID) and "  |cffff8040(binds when picked up)|r" or ""),
                     button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
             end
         end
