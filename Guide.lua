@@ -13,7 +13,10 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.21: nodes, sounds and asking your alts") .. "\n\n"
+        text = H("New in 1.60.1.22: drop chances and where to get it") .. "\n\n"
+            .. B .. "Hovering a vein shows the chance of each drop your bars need and about how many more veins it'll take; creatures you've looted show what they dropped for you.\n"
+            .. B .. "A bar's tooltip lists where its material comes from, best first. " .. C("/bartab drops reset") .. " forgets the counts.\n\n"
+            .. H("New in 1.60.1.21: nodes, sounds and asking your alts") .. "\n\n"
             .. B .. "Hover an ore vein or herb in the world to see what your bars need of what it drops.\n"
             .. B .. "Right-click a recipe in your profession window to ask another character to craft it.\n"
             .. B .. "An optional sound when you reach a station you can craft at (Settings > Crafting), and a gray tag naming vendor items a bar still needs.\n\n"
