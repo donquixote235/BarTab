@@ -595,10 +595,11 @@ SlashCmdList.BARTAB = function(message)
             for _, list in ipairs({ settings.nodeStats or {}, settings.mobStats or {}, settings.fishStats or {} }) do
                 for name in pairs(list) do
                     local plain = name:gsub("^%a+:", "")
-                    if string.lower(name) == string.lower(what) or string.lower(plain) == string.lower(what)
-                        or "fishing in " .. string.lower(plain) == string.lower(what) then
+                    local lower = string.lower(what)
+                    if string.lower(name) == lower or string.lower(plain) == lower
+                        or "fishing in " .. string.lower(plain) == lower or "fishing at " .. string.lower(plain) == lower then
                         list[name] = nil
-                        found = name:gsub("^zone:", "Fishing in "):gsub("^pool:", "")
+                        found = name:gsub("^zone:", "Fishing in "):gsub("^sub:", "Fishing at "):gsub("^pool:", "")
                     end
                 end
             end

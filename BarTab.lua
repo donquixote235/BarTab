@@ -1337,10 +1337,15 @@ function DropSources(item)
     end
     for key, stats in pairs(settings.fishStats or {}) do
         local got = stats.items[item]
-        if got then
-            local kind, name = key:match("^(%a+):(.*)$")
-            Add(kind == "zone" and ("Fishing in " .. name) or name,
-                (FishChanceText(stats, item) or ""):gsub("^%(", ""):gsub("%)$", ""),
+        local kind, name = key:match("^(%a+):(.*)$")
+        -- A subzone once it has enough catches to say something; until then
+        -- its zone covers it.
+        if got and (kind ~= "sub" or stats.catches >= MOB_STATS_ENOUGH) then
+            local water = kind ~= "pool" and FISH_WATER[item] or nil
+            local text = (FishChanceText(stats, item) or ""):gsub("^%(", ""):gsub("%)$", "")
+            if water then text = water .. (text ~= "" and ("; " .. text) or "") end
+            Add(kind == "zone" and ("Fishing in " .. name) or kind == "sub" and ("Fishing at " .. name) or name,
+                text,
                 got.qty / math.max(1, stats.catches))
         end
     end
@@ -1404,6 +1409,23 @@ FISH_POOLS = {
 }
 lastPool, lastPoolTime, lastFishCast, fishCastPool = nil, 0, 0, nil
 
+-- Which water each fish comes from, per a WoW Forever fishing guide
+-- (javiercorisco.com: "lake or river" or "sea"): shown on fishing sources,
+-- since the game doesn't say what water the bobber landed in.
+FISH_WATER = {}
+for _, fish in ipairs({ "Raw Brilliant Smallfish", "Raw Longjaw Mud Snapper", "Raw Loch Frenzy", "Sickly Looking Fish",
+    "Raw Bristle Whisker Catfish", "Raw Mithril Head Trout", "Raw Redgill", "Raw Nightfin Snapper",
+    "Raw Sunscale Salmon", "Lightning Eel", "Raw Whitescale Salmon", "Raw Plated Armorfish", "Raw Sagefish",
+    "Raw Greater Sagefish", "Deviate Fish" }) do
+    FISH_WATER[fish] = "freshwater"
+end
+for _, fish in ipairs({ "Raw Slitherskin Mackerel", "Raw Rainbow Fin Albacore", "Oily Blackmouth", "Darkshore Grouper",
+    "Firefin Snapper", "Steelscale Crushfish", "Raw Rockscale Cod", "Raw Spotted Yellowtail", "Stonescale Eel",
+    "Raw Glossy Mightfish", "Raw Winter Squid", "Raw Summer Bass", "Big-mouth Clam", "Darkclaw Lobster",
+    "Large Raw Mightfish" }) do
+    FISH_WATER[fish] = "saltwater"
+end
+
 function IsFishPool(name)
     return type(name) == "string" and FISH_POOLS[PlainNodeName(name)] and PlainNodeName(name) or nil
 end
@@ -1422,8 +1444,15 @@ function RecordFishingLoot()
     if not next(items) then return end
     local zone = GetZoneText and GetZoneText()
     if issecretvalue and issecretvalue(zone) then zone = nil end
+    local subzone = GetSubZoneText and GetSubZoneText()
+    if issecretvalue and issecretvalue(subzone) then subzone = nil end
     local keys = {}
-    if type(zone) == "string" and zone ~= "" then keys[#keys + 1] = "zone:" .. zone end
+    if type(zone) == "string" and zone ~= "" then
+        keys[#keys + 1] = "zone:" .. zone
+        if type(subzone) == "string" and subzone ~= "" and subzone ~= zone then
+            keys[#keys + 1] = "sub:" .. subzone .. ", " .. zone
+        end
+    end
     local now = GetTime and GetTime() or 0
     if fishCastPool and now - lastFishCast < 40 then keys[#keys + 1] = "pool:" .. fishCastPool end
     settings.fishStats = settings.fishStats or {}
