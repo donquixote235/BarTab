@@ -385,6 +385,11 @@ function ShowBarTooltip(owner)
     if item.noVendor then
         GameTooltip:AddLine("Not bought at vendors", 0.8, 0.8, 0.8)
     end
+    local pos, total
+    if RecipePriority then pos, total = RecipePriority(item.recipeID) end
+    if pos and total and total > 1 then
+        GameTooltip:AddLine(("Priority: %s of %d tracked crafts"):format(Ordinal(pos), total), 0.8, 0.8, 0.8)
+    end
     local skillLine = SkillLimitLine(item)
     if skillLine then GameTooltip:AddLine(skillLine, 0.8, 0.8, 0.8) end
     local goalLine = SkillGoalLine(item)

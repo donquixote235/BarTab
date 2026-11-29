@@ -166,8 +166,8 @@ GUIDE_PAGES = {
     {
         title = "Managing bars",
         text = H("Menus") .. "\n\n"
-            .. B .. "Right-click a bar: craft making materials first, Open recipe, Crafts, Rules (after crafting, stop tracking, count down, buy at vendors), Track more (its other ingredients, how to make a material), Move to Inactive, More (assign, unassign, share, move to the top or bottom of the list) and Untrack. The list order is the order recipes get shared materials in, across sections.\n"
-            .. B .. "Right-click the Crafting heading for the restock list.\n"
+            .. B .. "Right-click a bar: craft making materials first, Open recipe, Crafts, Rules (after crafting, stop tracking, count down, buy at vendors), Track more (its other ingredients, how to make a material), Move to Inactive, More (assign, unassign, share, Change priority) and Untrack. Priority is the order recipes get shared materials in, across sections, after crafts you can make now; Change priority > Show the full list... (or the Crafting heading's menu, or " .. C("/bartab priority") .. ") lists every craft in order with Up and Down buttons.\n"
+            .. B .. "Right-click the Crafting heading for the restock list and the craft priority list.\n"
             .. B .. "Right-click a heading: open the profession, Show bars (per ingredient, material or recipe), move all to Inactive, share, untrack all.\n"
             .. B .. "Ctrl-drag a bar to reorder; Ctrl-click a recipe bar to open its recipe.\n\n"
             .. H("Undo") .. "\n\n"

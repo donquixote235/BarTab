@@ -579,9 +579,20 @@ ShowItemMenu = function(owner, itemKey)
     end
     -- First or last in the whole list (across sections): the order shared
     -- materials go in, and its place in its section.
-    if #more > 0 then more[#more + 1] = { divider = true } end
-    more[#more + 1] = { "Move to top", function() MoveToEnd(itemKey, true) end }
-    more[#more + 1] = { "Move to bottom", function() MoveToEnd(itemKey, false) end }
+    if item.recipeID and not item.container then
+        local pos, total = RecipePriority(item.recipeID)
+        local priority = {}
+        if pos then
+            priority[#priority + 1] = { "Top", function() MovePriority(item.recipeID, "top") end }
+            priority[#priority + 1] = { "Up one", function() MovePriority(item.recipeID, "up") end }
+            priority[#priority + 1] = { "Down one", function() MovePriority(item.recipeID, "down") end }
+            priority[#priority + 1] = { "Bottom", function() MovePriority(item.recipeID, "bottom") end }
+            priority[#priority + 1] = { divider = true }
+        end
+        priority[#priority + 1] = { "Show the full list...", function() ShowPriorityWindow() end }
+        more[#more + 1] = { pos and ("Change priority (%d of %d)"):format(pos, total) or "Change priority",
+            submenu = priority }
+    end
 
     if #entries > 0 then entries[#entries + 1] = { divider = true } end
     if item.inactive then
@@ -595,39 +606,209 @@ ShowItemMenu = function(owner, itemKey)
     ShowMenu(owner, DisplayName(item), entries)
 end
 
--- Moves a bar (a recipe's: all its bars, in their order) to the start or the
--- end of the list. The list order is shared across sections: it's the order
--- recipes get shared materials in.
-function MoveToEnd(itemKey, toTop)
-    local item = trackedItems[itemKey]
-    if not item then return end
-    local keys = {}
-    for key, other in pairs(trackedItems) do
-        if key == itemKey or (item.recipeID and other.recipeID == item.recipeID
-            and not other.container and not other.virtual) then
-            keys[#keys + 1] = key
+-- Craft priority ----------------------------------------------------------------
+-- The list order of your active recipes, across sections: the order they
+-- get shared materials in (after recipes you can craft now; see
+-- RecipeClaims). A recipe's place is that of its first bar.
+
+-- Every bar grouped: a recipe's bars together, other bars alone, in list
+-- order: { { keys = {...}, order, recipeID, active } }.
+local function PriorityUnits()
+    local units, byRecipe = {}, {}
+    for key, item in pairs(trackedItems) do
+        if not item.virtual and not item.altNeed then
+            local unit
+            if item.recipeID and not item.container then
+                unit = byRecipe[item.recipeID]
+                if not unit then
+                    unit = { keys = {}, order = math.huge, recipeID = item.recipeID }
+                    byRecipe[item.recipeID] = unit
+                    units[#units + 1] = unit
+                end
+                if not item.inactive and not IsOutputBar(item) then unit.active = true end
+            else
+                unit = { keys = {}, order = math.huge }
+                units[#units + 1] = unit
+            end
+            unit.keys[#unit.keys + 1] = key
+            unit.order = math.min(unit.order, item.order or 0)
         end
     end
-    table.sort(keys, function(a, b) return (trackedItems[a].order or 0) < (trackedItems[b].order or 0) end)
-    local lowest, highest = math.huge, 0
-    for _, other in pairs(trackedItems) do
-        if other.order then
-            lowest = math.min(lowest, other.order)
-            highest = math.max(highest, other.order)
+    for _, unit in ipairs(units) do
+        table.sort(unit.keys, function(a, b) return (trackedItems[a].order or 0) < (trackedItems[b].order or 0) end)
+    end
+    table.sort(units, function(a, b) return a.order < b.order end)
+    return units
+end
+
+-- Your active recipes in priority order: { recipeID, ... }.
+function PriorityRecipes()
+    local list = {}
+    for _, unit in ipairs(PriorityUnits()) do
+        if unit.recipeID and unit.active then list[#list + 1] = unit.recipeID end
+    end
+    return list
+end
+
+-- A recipe's place: position, total (nil if it isn't an active recipe).
+function RecipePriority(recipeID)
+    local list = PriorityRecipes()
+    for i, id in ipairs(list) do
+        if id == recipeID then return i, #list end
+    end
+end
+
+function Ordinal(n)
+    local tens, ones = n % 100, n % 10
+    local suffix = "th"
+    if tens < 11 or tens > 13 then
+        if ones == 1 then suffix = "st" elseif ones == 2 then suffix = "nd" elseif ones == 3 then suffix = "rd" end
+    end
+    return n .. suffix
+end
+
+-- how: "top", "up", "down", "bottom". Moves the recipe among your active
+-- recipes; every bar's order is then renumbered, keeping everything else
+-- as it was.
+function MovePriority(recipeID, how)
+    local units = PriorityUnits()
+    local active, index = {}, nil
+    for i, unit in ipairs(units) do
+        if unit.recipeID and unit.active then
+            active[#active + 1] = i
+            if unit.recipeID == recipeID then index = #active end
         end
     end
-    if lowest == math.huge then lowest = 1 end
-    for i, key in ipairs(keys) do
-        if toTop then
-            trackedItems[key].order = lowest - #keys - 1 + i
-        else
-            trackedItems[key].order = highest + i
+    if not index then return end
+    local from = active[index]
+    local unit = table.remove(units, from)
+    -- Where it goes, among the units now that it's out.
+    local function Slot(activeIndex)
+        local position = active[activeIndex]
+        if position > from then position = position - 1 end
+        return position
+    end
+    local to
+    if how == "top" then
+        to = (index == 1) and from or Slot(1)
+    elseif how == "up" then
+        to = (index == 1) and from or Slot(index - 1)
+    elseif how == "down" then
+        to = (index == #active) and from or (Slot(index + 1) + 1)
+    else
+        to = (index == #active) and from or (Slot(#active) + 1)
+    end
+    table.insert(units, to, unit)
+    local order = 0
+    for _, each in ipairs(units) do
+        for _, key in ipairs(each.keys) do
+            order = order + 1
+            trackedItems[key].order = order
         end
     end
     UpdateBars()
-    Print(("%s moved to the %s of the list%s."):format(item.recipeID and (GetRecipeName(item.recipeID) or DisplayName(item))
-        or DisplayName(item), toTop and "top" or "bottom",
-        item.recipeID and (toTop and ": it gets shared materials first" or ": it gets shared materials last") or ""))
+    local pos, total = RecipePriority(recipeID)
+    Print(("%s is now %s of %d in priority."):format(GetRecipeName(recipeID) or "The recipe", Ordinal(pos or 1), total or 1))
+    if priorityFrame and priorityFrame:IsShown() then Safe("priority", DrawPriorityWindow)() end
+end
+
+-- The full list, in its own window: a row per recipe with Up and Down.
+PRIORITY_ROWS = 25
+
+local function PriorityRow(frame, index)
+    local row = frame.rows[index]
+    if row then return row end
+    row = CreateFrame("Frame", nil, frame)
+    row:SetSize(404, 20)
+    row:SetPoint("TOPLEFT", 16, -50 - (index - 1) * 21)
+    row.down = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.down:SetSize(48, 18)
+    row.down:SetPoint("RIGHT", 0, 0)
+    row.down:SetText("Down")
+    row.up = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.up:SetSize(36, 18)
+    row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
+    row.up:SetText("Up")
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text:SetPoint("LEFT", 0, 0)
+    row.text:SetPoint("RIGHT", row.up, "LEFT", -6, 0)
+    row.text:SetJustifyH("LEFT")
+    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    frame.rows[index] = row
+    return row
+end
+
+function ShowPriorityWindow()
+    local frame = priorityFrame
+    if not frame then
+        local ok
+        ok, frame = pcall(CreateFrame, "Frame", "BarTabPriorityFrame", UIParent, "BasicFrameTemplateWithInset")
+        if not ok then
+            frame = CreateFrame("Frame", "BarTabPriorityFrame", UIParent, "BackdropTemplate")
+            frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
+                edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+            local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+            close:SetPoint("TOPRIGHT", -4, -4)
+        end
+        frame:SetFrameStrata("DIALOG")
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        frame:SetClampedToScreen(true)
+        tinsert(UISpecialFrames, "BarTabPriorityFrame")
+        frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        frame.title:SetPoint("TOP", 0, -6)
+        frame.title:SetText("BarTab: craft priority")
+        frame.intro = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        frame.intro:SetPoint("TOPLEFT", 18, -32)
+        frame.intro:SetWidth(404)
+        frame.intro:SetJustifyH("LEFT")
+        frame.intro:SetText("Shared materials go to crafts you can make now, then in this order:")
+        frame.rows = {}
+        frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame:SetPoint("CENTER")
+        frame:RegisterEvent("BAG_UPDATE_DELAYED")
+        frame:SetScript("OnEvent", function(self)
+            if self:IsShown() then Safe("priority", DrawPriorityWindow)() end
+        end)
+        priorityFrame = frame
+    end
+    DrawPriorityWindow()
+    frame:Show()
+    if frame.Raise then frame:Raise() end
+end
+
+function DrawPriorityWindow()
+    local frame = priorityFrame
+    if not frame then return end
+    local list = PriorityRecipes()
+    local shown = math.min(#list, PRIORITY_ROWS)
+    for index = 1, shown do
+        local recipeID, row = list[index], PriorityRow(frame, index)
+        local profession
+        for _, item in pairs(trackedItems) do
+            if item.recipeID == recipeID and item.profession then profession = item.profession break end
+        end
+        local ready = GetCraftableCount(recipeID) or 0
+        row.text:SetText(("%d. %s  |cff808080(%s%s)|r"):format(index, GetRecipeName(recipeID) or ("recipe " .. recipeID),
+            profession or "?", ready > 0 and (", can craft " .. ready) or ""))
+        row.up:SetScript("OnClick", function() MovePriority(recipeID, "up") end)
+        row.down:SetScript("OnClick", function() MovePriority(recipeID, "down") end)
+        if row.up.SetEnabled then row.up:SetEnabled(index > 1) end
+        if row.down.SetEnabled then row.down:SetEnabled(index < #list) end
+        row:Show()
+    end
+    for index = shown + 1, #frame.rows do frame.rows[index]:Hide() end
+    local bottom = -50 - shown * 21
+    frame.more:ClearAllPoints()
+    frame.more:SetPoint("TOPLEFT", 22, bottom - 2)
+    frame.more:SetText(#list == 0 and "No active crafts tracked."
+        or (#list > shown and ("and " .. (#list - shown) .. " more") or ""))
+    if #list == 0 or #list > shown then bottom = bottom - 16 end
+    frame:SetSize(440, -bottom + 16)
 end
 
 -- Untrack all (sections and subsections) ------------------------------------
@@ -769,7 +950,8 @@ ShowGroupMenu = function(owner, section, group)
     -- The Crafting heading: where to get what your bars are short of.
     if section == CRAFT_SECTION and not group then
         table.insert(entries, 1, { "Restock list...", function() Safe("restock", ShowRestock)() end })
-        table.insert(entries, 2, { divider = true })
+        table.insert(entries, 2, { "Craft priority...", function() Safe("priority", ShowPriorityWindow)() end })
+        table.insert(entries, 3, { divider = true })
     end
 
     -- A fill-up item's subsection also offers "Focus on".

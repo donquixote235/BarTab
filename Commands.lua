@@ -556,6 +556,9 @@ SlashCmdList.BARTAB = function(message)
             Safe("restock", ShowRestock)()
         end
 
+    elseif command == "priority" then
+        Safe("priority", ShowPriorityWindow)()
+
     elseif command == "ask" then
         Safe("requests", ShowAskWindow)()
 

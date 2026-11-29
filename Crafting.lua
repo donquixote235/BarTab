@@ -6914,6 +6914,10 @@ function AddRecipeBarTooltip(item)
         end
     end
     for _, note in ipairs(sharedNotes) do GameTooltip:AddLine(note, 0.7, 0.7, 0.7, true) end
+    local pos, total = RecipePriority(item.forRecipe)
+    if pos and total > 1 then
+        GameTooltip:AddLine(("Priority: %s of %d tracked crafts"):format(Ordinal(pos), total), 0.8, 0.8, 0.8)
+    end
     if #bought > 0 then
         GameTooltip:AddLine("Bought from vendors (not counted): " .. table.concat(bought, ", "), 0.7, 0.7, 0.7, true)
     end
