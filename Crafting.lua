@@ -9169,7 +9169,7 @@ REQUEST_WIDTH, REQUEST_HEIGHT = 660, 480
 REQUEST_LEFT = 150          -- width of the character column
 REQUEST_LIST_ROWS = 12
 REQUEST_BOTTOM_ROWS = 5
-REQUEST_CRAFTER_ROWS = 18
+REQUEST_CRAFTER_ROWS = 13     -- two lines each: name, then what waits on them
 REQUEST_TABS = 6
 
 local function RequestRow(frame, index)
@@ -9224,6 +9224,93 @@ function CrafterProfessions(character)
 end
 
 -- Your other characters who have recipes BarTab has seen.
+-- What's waiting on a character: craft requests they're to make and asks for
+-- what they hold, each { item, count, to }; and what they've requested and
+-- asked of others, each { item, count, from }.
+function RequestsWaitingOn(key)
+    local crafts, asks = {}, {}
+    for _, request in pairs((settings.craftRequests and settings.craftRequests[key]) or {}) do
+        local left = (request.count or 0) - (request.sent or 0)
+        if left > 0 then
+            crafts[#crafts + 1] = { item = request.item or tostring(request.itemID), count = left, to = request.to }
+        end
+    end
+    for _, request in pairs((settings.requests and settings.requests[key]) or {}) do
+        if (request.count or 0) > 0 then
+            asks[#asks + 1] = { item = request.name or tostring(request.itemID), count = request.count, to = request.to }
+        end
+    end
+    local function ByItem(a, b) if a.item ~= b.item then return a.item < b.item end return (a.to or "") < (b.to or "") end
+    table.sort(crafts, ByItem); table.sort(asks, ByItem)
+    return crafts, asks
+end
+
+function RequestsMadeBy(key)
+    local crafts, asks = {}, {}
+    for crafter, list in pairs(settings.craftRequests or {}) do
+        for _, request in pairs(list) do
+            local left = (request.count or 0) - (request.sent or 0)
+            if request.to == key and left > 0 then
+                crafts[#crafts + 1] = { item = request.item or tostring(request.itemID), count = left, from = crafter }
+            end
+        end
+    end
+    for holder, list in pairs(settings.requests or {}) do
+        for _, request in pairs(list) do
+            if request.to == key and (request.count or 0) > 0 then
+                asks[#asks + 1] = { item = request.name or tostring(request.itemID), count = request.count, from = holder }
+            end
+        end
+    end
+    local function ByItem(a, b) if a.item ~= b.item then return a.item < b.item end return a.from < b.from end
+    table.sort(crafts, ByItem); table.sort(asks, ByItem)
+    return crafts, asks
+end
+
+-- "2 craft requests, 1 ask", or "" when nothing waits on them.
+function RequestCountText(key)
+    local crafts, asks = RequestsWaitingOn(key)
+    local parts = {}
+    if #crafts > 0 then parts[#parts + 1] = #crafts .. (#crafts == 1 and " craft request" or " craft requests") end
+    if #asks > 0 then parts[#parts + 1] = #asks .. (#asks == 1 and " ask" or " asks") end
+    return table.concat(parts, ", ")
+end
+
+-- Hovering a character in the craft requests window: what's waiting on them,
+-- and what they've requested and asked for.
+function ShowRequestDetails(owner, key)
+    local name = CharacterName(key)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(name)
+    local MAX = 12
+    local function Section(title, list)
+        if #list == 0 then return false end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(title, 1, 0.82, 0)
+        for i, entry in ipairs(list) do
+            if i > MAX then
+                GameTooltip:AddLine(("  and %d more"):format(#list - MAX), 0.6, 0.6, 0.6)
+                break
+            end
+            local who = entry.to and ("for " .. CharacterName(entry.to)) or ("from " .. CharacterName(entry.from))
+            GameTooltip:AddDoubleLine(("  %s x%d"):format(entry.item, entry.count),
+                who, 1, 1, 1, 0.7, 0.7, 0.7)
+        end
+        return true
+    end
+    local crafts, asks = RequestsWaitingOn(key)
+    local madeCrafts, madeAsks = RequestsMadeBy(key)
+    local any = false
+    if #crafts > 0 then any = Section("Crafts " .. name .. " is to make", crafts) or any end
+    if #asks > 0 then any = Section(name .. " is asked to mail", asks) or any end
+    if #madeCrafts > 0 then any = Section(name .. " requested crafts", madeCrafts) or any end
+    if #madeAsks > 0 then any = Section(name .. " asked for", madeAsks) or any end
+    if not any then
+        GameTooltip:AddLine("No craft requests or asks to or from " .. name .. ".", 0.7, 0.7, 0.7, true)
+    end
+    GameTooltip:Show()
+end
+
 function RequestCrafters()
     local list = {}
     for _, key in ipairs(OtherCharacters()) do
@@ -9267,11 +9354,23 @@ function ShowRequestWindow()
         frame.crafterButtons = {}
         for i = 1, REQUEST_CRAFTER_ROWS do
             local button = CreateFrame("Button", nil, frame)
-            button:SetSize(REQUEST_LEFT - 24, 18)
-            button:SetPoint("TOPLEFT", 18, -52 - (i - 1) * 20)
+            button:SetSize(REQUEST_LEFT - 20, 28)
+            button:SetPoint("TOPLEFT", 14, -52 - (i - 1) * 30)
             button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-            button.text:SetPoint("LEFT", 2, 0)
+            button.text:SetPoint("TOPLEFT", 4, -2)
+            button.text:SetPoint("RIGHT", -2, 0)
             button.text:SetJustifyH("LEFT")
+            if button.text.SetWordWrap then button.text:SetWordWrap(false) end
+            -- "2 craft requests, 1 ask": what's waiting on this character.
+            button.counts = button:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            button.counts:SetPoint("BOTTOMLEFT", 4, 2)
+            button.counts:SetPoint("RIGHT", -2, 0)
+            button.counts:SetJustifyH("LEFT")
+            if button.counts.SetWordWrap then button.counts:SetWordWrap(false) end
+            button:SetScript("OnEnter", function(self)
+                if self.crafter then Safe("requests", ShowRequestDetails)(self, self.crafter) end
+            end)
+            button:SetScript("OnLeave", function() GameTooltip:Hide() end)
             button.highlight = button:CreateTexture(nil, "BACKGROUND")
             button.highlight:SetAllPoints(button)
             button.highlight:SetColorTexture(1, 0.82, 0, 0.15)
@@ -9393,6 +9492,8 @@ function DrawRequestWindow()
             button.crafter = key
             local selected = key == frame.crafter
             button.text:SetText((selected and "|cffffd200" or "") .. CharacterName(key) .. (selected and "|r" or ""))
+            local okCounts, countText = pcall(RequestCountText, key)
+            button.counts:SetText(okCounts and countText or "")
             button.highlight:SetShown(selected)
             button:Show()
         else
