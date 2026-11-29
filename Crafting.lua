@@ -6730,6 +6730,23 @@ function RecipeShared(recipeID)
     return (recipeClaims and recipeClaims.shared and recipeClaims.shared[recipeID]) or {}
 end
 
+-- Whole crafts a recipe's share of what you carry makes (vendor-bought
+-- ingredients don't count; BarTab buys those).
+function ClaimedCrafts(recipeID)
+    local claims = RecipeClaims()[recipeID]
+    if not claims then return 0 end
+    local crafts
+    for _, reagent in ipairs(GetRecipeReagents(recipeID) or {}) do
+        if reagent.need and reagent.need > 0
+            and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
+            local share = claims[string.lower(reagent.name)] or 0
+            local n = math.floor(share / reagent.need)
+            if not crafts or n < crafts then crafts = n end
+        end
+    end
+    return crafts or 0
+end
+
 -- Ingredients a recipe is short of because a recipe higher in priority
 -- took them: { [name] = recipeID }.
 function RecipeHeld(recipeID)

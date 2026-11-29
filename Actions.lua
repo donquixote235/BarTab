@@ -515,6 +515,40 @@ ShowItemMenu = function(owner, itemKey)
             end
         end
     end
+    -- Craftable, but what it needs is held for recipes higher in priority:
+    -- craft it anyway, for the crafts the bars plan (as many as you can).
+    if isRecipe and not item.notLearned and not IsOutputBar(item) then
+        local held = RecipeHeld(item.recipeID)
+        local craftable = GetCraftableCount(item.recipeID) or 0
+        if next(held) and craftable >= 1 and ClaimedCrafts(item.recipeID) < 1 then
+            local planned = 1
+            for _, bar in pairs(trackedItems) do
+                if bar.recipeID == item.recipeID and not bar.container and not bar.virtual then
+                    local perCraft = GetReagentQuantity(bar.recipeID, bar.name)
+                    if perCraft and perCraft > 0 then
+                        planned = math.max(planned, math.ceil(((bar.goal or 0) - (bar.start or 0)) / perCraft))
+                    end
+                end
+            end
+            local crafts = math.max(1, math.min(craftable, planned))
+            local holders, seen = {}, {}
+            for _, recipeID in pairs(held) do
+                local name = GetRecipeName(recipeID)
+                if name and not seen[name] then
+                    seen[name] = true
+                    holders[#holders + 1] = name
+                end
+            end
+            table.sort(holders)
+            entries[#entries + 1] = { ("Craft %d anyway (uses what %s holds)"):format(crafts, JoinNames(holders, 2)),
+                function()
+                    if TryCraft(item, crafts) then
+                        Print(("Crafting %d %s with materials %s was holding."):format(crafts,
+                            GetRecipeName(item.recipeID) or DisplayName(item), JoinNames(holders, 2)))
+                    end
+                end }
+        end
+    end
     if isRecipe then
         entries[#entries + 1] = { "Open recipe", function() OpenBarRecipe(itemKey) end }
         local craftsEntry = IsOutputBar(item) and GoalCraftsMenuEntry(item) or CraftsMenuEntry(item)
