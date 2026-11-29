@@ -428,13 +428,28 @@ function BuildConfigFrame()
             settings.readyGlow = (not v) and false or nil
             UpdateBars()
         end)
-    y = AddCheck(page, y, "Ping when I reach a station I can craft at",
-        "A quiet ping when you walk up to an anvil, forge, cooking fire or other station and a bar becomes ready to craft there (at most once every 10 seconds). Uses your sound effects volume.",
+    y = AddCheck(page, y, "Sound when I reach a station I can craft at",
+        "A short sound when you walk up to an anvil, forge, cooking fire or other station (or light a fire) and a bar becomes ready to craft there. At most once every 10 seconds. Pick the sound with the button below; it plays at your main volume.",
         function() return settings.stationSound end,
         function(v)
             settings.stationSound = v or nil
             if v then PlayStationSound(true) end
         end)
+    local soundButton = AddButton(page, 44, y, 250, "",
+        "Click for the next sound; each click plays it.",
+        function()
+            local current, index = StationSoundChoice(), 1
+            for i, choice in ipairs(STATION_SOUNDS) do
+                if choice == current then index = i end
+            end
+            settings.stationSoundKind = STATION_SOUNDS[index % #STATION_SOUNDS + 1].key
+            PlayStationSound(true)
+            RefreshConfig()
+        end)
+    table.insert(configRefreshers, function()
+        soundButton:SetText("Sound: " .. StationSoundChoice().name)
+    end)
+    y = y - 30
     y = AddCheck(page, y, "Crafts you can make now go first",
         "Off: recipes get shared materials in priority order (right-click a bar, More > Change priority, or /bartab priority), even one that can't be crafted yet. On: recipes you can make a whole craft of come first, then the rest in priority order, so a recipe waiting on another ingredient doesn't hold what one below could use now.",
         function() return settings.craftableFirst end,

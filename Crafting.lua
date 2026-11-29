@@ -497,7 +497,20 @@ function CheckRequirementChanges()
     lastRequirementState = now
 end
 
-STATION_SOUND = 3175 -- the map ping: soft and short
+-- Sounds to choose from (settings.stationSoundKind), on the main volume
+-- channel like the goal alert: the game's names where it has them, else ids.
+STATION_SOUNDS = {
+    { key = "boop", name = "Boop", kit = "TELL_MESSAGE", id = 3081 },
+    { key = "chime", name = "Chime", kit = "IG_QUEST_LIST_COMPLETE", id = 878 },
+    { key = "ping", name = "Map ping", kit = "MAP_PING", id = 3175 },
+    { key = "bell", name = "Ready check", kit = "READY_CHECK", id = 8960 },
+}
+function StationSoundChoice()
+    for _, choice in ipairs(STATION_SOUNDS) do
+        if choice.key == settings.stationSoundKind then return choice end
+    end
+    return STATION_SOUNDS[1]
+end
 lastStationSound = 0
 function PlayStationSound(force)
     if not force and not settings.stationSound then CraftLog("station ping: setting off") return end
@@ -505,8 +518,9 @@ function PlayStationSound(force)
     local now = GetTime and GetTime() or 0
     if not force and now - lastStationSound < 10 then CraftLog("station ping: too soon") return end
     lastStationSound = now
-    local sound = (SOUNDKIT and SOUNDKIT.MAP_PING) or STATION_SOUND
-    local ok, willPlay = pcall(PlaySound, sound, "SFX")
+    local choice = StationSoundChoice()
+    local sound = (SOUNDKIT and SOUNDKIT[choice.kit]) or choice.id
+    local ok, willPlay = pcall(PlaySound, sound, "Master")
     CraftLog(("station ping: sound %s, %s"):format(tostring(sound),
         ok and ("will play " .. tostring(willPlay)) or ("error " .. tostring(willPlay))))
 end
