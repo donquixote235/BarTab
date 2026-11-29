@@ -1148,9 +1148,10 @@ end
 -- Creatures ----------------------------------------------------------------------
 -- What creatures drop, from your own loot (there's no published table):
 -- settings.mobStats[name] = { loots, kills, skins, items = { [item] = { hits,
--- qty } }, skinItems = { ... } }, across your characters. Kills come from the
--- combat log when the game lets addons read it; otherwise chances are of the
--- corpses you looted (a corpse with nothing on it never opens a loot window).
+-- qty } }, skinItems = { ... } }, across your characters. Chances are of the
+-- corpses you looted (a corpse with nothing on it never opens a loot window,
+-- so they run a little high; kills would need the combat log, which this
+-- client keeps from addons).
 -- Skinning is counted apart from the corpse.
 MOB_STATS_ENOUGH = 20
 mobNames = {}       -- creature GUID -> name, from mouseover, target and nameplates
@@ -1224,21 +1225,6 @@ function RecordCreatureLoot()
     end
 end
 
--- Kills, from the combat log, if the game lets addons read it.
-function RecordKill()
-    if not CombatLogGetCurrentEventInfo then return end
-    local _, subEvent, _, sourceGUID, _, _, _, destGUID, destName = CombatLogGetCurrentEventInfo()
-    subEvent, sourceGUID, destGUID, destName = Readable(subEvent), Readable(sourceGUID), Readable(destGUID), Readable(destName)
-    if subEvent ~= "PARTY_KILL" or type(destName) ~= "string" or type(destGUID) ~= "string" then return end
-    if not destGUID:find("^Creature") then return end
-    if sourceGUID ~= UnitGUID("player") and sourceGUID ~= UnitGUID("pet") then return end
-    settings.mobStats = settings.mobStats or {}
-    local stats = settings.mobStats[destName] or { loots = 0, skins = 0, items = {}, skinItems = {} }
-    settings.mobStats[destName] = stats
-    stats.kills = (stats.kills or 0) + 1
-    mobNames[destGUID] = destName
-end
-
 -- "(4 from 9 kills)", "(41% of your 23 kills, about 3 more)",
 -- "(skinned: 80% of your 15, about 2 more)".
 function CreatureChanceText(stats, item, short, skinned)
@@ -1293,16 +1279,15 @@ end
 
 nodeWatcher = CreateFrame("Frame")
 nodeWatcher:RegisterEvent("LOOT_OPENED")
+-- (Not the combat log: this client blocks addons from it, with a warning.)
 for _, event in ipairs({ "UNIT_SPELLCAST_SENT", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED",
-    "NAME_PLATE_UNIT_ADDED", "COMBAT_LOG_EVENT_UNFILTERED" }) do
+    "NAME_PLATE_UNIT_ADDED" }) do
     pcall(nodeWatcher.RegisterEvent, nodeWatcher, event)
 end
 nodeWatcher:SetScript("OnEvent", function(_, event, unit, target, _, spellID)
     if event == "LOOT_OPENED" then
         Safe("node loot", RecordNodeLoot)()
         Safe("creature loot", RecordCreatureLoot)()
-    elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        pcall(RecordKill)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         pcall(NoteCreatureUnit, "mouseover")
     elseif event == "PLAYER_TARGET_CHANGED" then
