@@ -732,6 +732,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
             Safe("requests", RequestNotice)()
             Safe("requests", SyncRequestBars)()
             Safe("requests", CraftRequestNotice)()
+            Safe("requests", OthersRequestNotice)()
         end)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if arg1 and placeholderPending[arg1] then

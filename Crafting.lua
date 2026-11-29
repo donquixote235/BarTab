@@ -9827,6 +9827,19 @@ function NoteCraftRequestsMailed(letter)
     Safe("requests", SyncRequestBars)()
 end
 
+-- At login, who else has crafts or asks waiting on them, so you know who to
+-- log in on next: "Ein Hornbreaker (2 craft requests), Coquette (1 ask)".
+function OthersRequestNotice()
+    local parts = {}
+    for _, key in ipairs(OtherCharacters()) do
+        local counts = RequestCountText(key)
+        if counts ~= "" then parts[#parts + 1] = CharacterName(key) .. " (" .. counts .. ")" end
+    end
+    if #parts == 0 then return end
+    Print("Waiting on your other characters: " .. JoinNames(parts, 8)
+        .. ". /bartab request and hover a name for details.")
+end
+
 function CraftRequestNotice()
     local parts = {}
     for _, request in pairs(CraftRequestsFor(CharacterKey())) do
