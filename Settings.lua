@@ -873,7 +873,7 @@ function BuildConfigFrame()
     y = y - 30
 
     y = AddCheck(page, y, "Show BarTab lines on item tooltips",
-        "Hovering an item you track (in bags, the auction house, loot, chat links...) adds lines like \"BarTab: 4/5 for Hillman's Cloak\".",
+        "Hovering an item you track (in bags, the auction house, loot, chat links...) adds lines like \"BarTab: 4/5 for Hillman's Cloak\". Hovering an ore vein or herb in the world says what your bars need of what it drops, or that none of them need it.",
         function() return settings.itemTooltips ~= false end,
         function(v) settings.itemTooltips = v end)
 

@@ -940,6 +940,85 @@ else
     end
 end
 
+-- BarTab lines on gathering nodes -----------------------------------------------
+-- Hovering an ore vein or herb in the world: what your bars need of what it
+-- drops ("BarTab: 4/20 for Copper Bar"), or that none of them need it. The
+-- node's name is all the game gives, so veins come from a list of what each
+-- drops; an herb's node has the herb's name. Follows settings.itemTooltips.
+NODE_DROPS = {
+    ["Copper Vein"] = { "Copper Ore", "Rough Stone", "Malachite", "Tigerseye", "Shadowgem" },
+    ["Tin Vein"] = { "Tin Ore", "Coarse Stone", "Shadowgem", "Moss Agate", "Lesser Moonstone", "Jade" },
+    ["Silver Vein"] = { "Silver Ore", "Shadowgem", "Moss Agate", "Lesser Moonstone" },
+    ["Iron Deposit"] = { "Iron Ore", "Heavy Stone", "Jade", "Citrine", "Lesser Moonstone" },
+    ["Gold Vein"] = { "Gold Ore", "Jade", "Citrine", "Lesser Moonstone" },
+    ["Mithril Deposit"] = { "Mithril Ore", "Solid Stone", "Citrine", "Star Ruby", "Aquamarine", "Black Vitriol" },
+    ["Truesilver Deposit"] = { "Truesilver Ore", "Citrine", "Star Ruby", "Aquamarine" },
+    ["Small Thorium Vein"] = { "Thorium Ore", "Dense Stone", "Star Ruby", "Blue Sapphire", "Large Opal",
+        "Huge Emerald", "Azerothian Diamond" },
+    ["Rich Thorium Vein"] = { "Thorium Ore", "Dense Stone", "Star Ruby", "Blue Sapphire", "Large Opal",
+        "Huge Emerald", "Azerothian Diamond", "Arcane Crystal" },
+    ["Dark Iron Deposit"] = { "Dark Iron Ore", "Star Ruby", "Blue Sapphire", "Large Opal", "Huge Emerald",
+        "Azerothian Diamond", "Black Diamond" },
+    ["Incendicite Mineral Vein"] = { "Incendicite Ore" },
+    ["Lesser Bloodstone Deposit"] = { "Lesser Bloodstone Ore" },
+    ["Indurium Mineral Vein"] = { "Indurium Ore" },
+}
+HERB_NODES = {
+    "Peacebloom", "Silverleaf", "Earthroot", "Mageroyal", "Briarthorn", "Stranglekelp", "Bruiseweed",
+    "Wild Steelbloom", "Grave Moss", "Kingsblood", "Liferoot", "Fadeleaf", "Goldthorn", "Khadgar's Whisker",
+    "Wintersbite", "Firebloom", "Purple Lotus", "Arthas' Tears", "Sungrass", "Blindweed", "Ghost Mushroom",
+    "Gromsblood", "Golden Sansam", "Dreamfoil", "Mountain Silversage", "Plaguebloom", "Icecap", "Black Lotus",
+}
+-- Herbs that also give another (Swiftthistle from Mageroyal and Briarthorn).
+HERB_EXTRA = { ["Mageroyal"] = { "Swiftthistle" }, ["Briarthorn"] = { "Swiftthistle" } }
+
+-- What a node drops, by the name on its tooltip (nil: not a known node).
+function NodeDrops(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    local base = name:gsub("^Ooze Covered ", "")
+    if NODE_DROPS[base] then return NODE_DROPS[base] end
+    for _, herb in ipairs(HERB_NODES) do
+        if herb == base then
+            local list = { herb }
+            for _, extra in ipairs(HERB_EXTRA[herb] or {}) do list[#list + 1] = extra end
+            return list
+        end
+    end
+    return nil
+end
+
+function AddNodeTooltipLines(tooltip)
+    if settings.itemTooltips == false or tooltip ~= GameTooltip then return end
+    if tooltip.bartabNodeDone then return end
+    -- Not a unit or an item: a world object.
+    if tooltip.GetUnit and tooltip:GetUnit() then return end
+    if tooltip.GetItem and tooltip:GetItem() then return end
+    local title = _G.GameTooltipTextLeft1 and _G.GameTooltipTextLeft1:GetText()
+    local drops = NodeDrops(title)
+    if not drops then return end
+    tooltip.bartabNodeDone = true
+    local before = tooltip.NumLines and tooltip:NumLines() or 0
+    for _, drop in ipairs(drops) do
+        AddItemTooltipLines(tooltip, drop, nil)
+    end
+    local after = tooltip.NumLines and tooltip:NumLines() or 0
+    if after == before then
+        tooltip:AddLine("BarTab: none of your bars need this", 0.6, 0.6, 0.6)
+        tooltip:Show()
+    end
+end
+
+if GameTooltip and GameTooltip.HookScript then
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self) self.bartabNodeDone = nil end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function(self) pcall(AddNodeTooltipLines, self) end)
+end
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
+    and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Object, function(tooltip)
+        pcall(AddNodeTooltipLines, tooltip)
+    end)
+end
+
 -- Settings a character can have its own value for (a main that doesn't
 -- shop or mail for alts, gatherers that do): its own value if it has set
 -- one, else the account-wide one. settings.byCharacter[character][name].
