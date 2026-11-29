@@ -1096,8 +1096,15 @@ if C_Timer and C_Timer.NewTicker then
                             if region.IsVisible and region:IsVisible() then
                                 found[#found + 1] = "secret text in " .. FrameLabel(frame)
                             end
-                        elseif okText and NodeText(text) and region.IsVisible and region:IsVisible() then
-                            found[#found + 1] = "text in " .. FrameLabel(frame) .. ": " .. text
+                        elseif okText and text ~= nil then
+                            local okNode, isNode = pcall(NodeText, text)
+                            if not okNode then
+                                if region.IsVisible and region:IsVisible() then
+                                    found[#found + 1] = "unreadable text in " .. FrameLabel(frame)
+                                end
+                            elseif isNode and region.IsVisible and region:IsVisible() then
+                                found[#found + 1] = "text in " .. FrameLabel(frame) .. ": " .. text
+                            end
                         end
                     end
                 end
