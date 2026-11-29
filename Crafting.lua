@@ -6583,7 +6583,17 @@ end
 function IsMaterialModeBar(item)
     if not item.recipeID or item.container or item.altNeed or item.virtual or item.inactive then return false end
     if IsOutputBar(item) then return false end
-    return MaterialMode(GetGroup(item)) ~= "ingredient"
+    return ModeFor(item) ~= "ingredient"
+end
+
+-- How a bar's profession shows its recipes. A craft another character asked
+-- for sits with what's for them, but shows the way its profession does:
+-- one bar for the recipe, unless that profession shows each ingredient.
+function ModeFor(item)
+    if item.requestFor then
+        return MaterialMode(item.profession) == "ingredient" and "ingredient" or "recipe"
+    end
+    return MaterialMode(GetGroup(item))
 end
 
 -- Vendor-bought materials (vials, thread) are left off recipe bars unless
@@ -6646,7 +6656,7 @@ function HidesVendorMaterial(item)
         return false
     end
     if IsOutputBar(item) or not IsVendorMaterial(item) then return false end
-    if MaterialMode(GetGroup(item)) ~= "ingredient" then return true end
+    if ModeFor(item) ~= "ingredient" then return true end
     for _, other in pairs(trackedItems) do
         if other ~= item and other.recipeID == item.recipeID and not other.virtual and not other.altNeed
             and not other.container and not IsOutputBar(other) and not IsVendorMaterial(other) then
@@ -6919,12 +6929,14 @@ end
 function SyncMaterialBars()
     local wanted, recipesSeen = {}, {}
     for key, item in pairs(trackedItems) do
-        if IsMaterialModeBar(item) and MaterialMode(GetGroup(item)) == "recipe" then
+        if IsMaterialModeBar(item) and ModeFor(item) == "recipe" then
             local recKey = "rec:" .. item.recipeID
             local entry = wanted[recKey]
             if not entry then
                 entry = { recipe = true, profession = GetGroup(item), recipeID = item.recipeID,
-                    name = GetRecipeName(item.recipeID) or DisplayName(item), recipes = {}, order = item.order or 0 }
+                    name = GetRecipeName(item.recipeID) or DisplayName(item), recipes = {}, order = item.order or 0,
+                    -- A craft another character asked for keeps its "for Ein".
+                    requestFor = item.requestFor, requestLabel = item.requestFor and item.label or nil }
                 wanted[recKey] = entry
             end
             entry.recipes[#entry.recipes + 1] = key
@@ -6995,7 +7007,8 @@ function SyncMaterialBars()
         item.profession, item.order = entry.profession, entry.order
         if entry.recipe then
             -- Counted in materials: "1 / 3 materials", headed with the recipe.
-            item.forRecipe, item.label, item.name = entry.recipeID, entry.name, "materials"
+            item.forRecipe, item.label, item.name = entry.recipeID, entry.requestLabel or entry.name, "materials"
+            item.requestFor = entry.requestFor
             local _, needed = RecipeBarCounts(item)
             item.goal = needed
         else
@@ -9594,7 +9607,7 @@ function SyncRequestBars()
     local changed = false
     -- Bars for requests that are gone.
     for key, item in pairs(trackedItems) do
-        if item.requestFor and not wanted[item.recipeID] then
+        if item.requestFor and not item.virtual and not wanted[item.recipeID] then
             trackedItems[key] = nil
             changed = true
         end

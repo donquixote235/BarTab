@@ -107,6 +107,8 @@ function GetGroup(item)
         return item.container.name
     end
     if item.altNeed then return ALT_GROUP end
+    -- A craft another character asked for: with what's for them.
+    if item.requestFor then return ALT_GROUP end
     if item.virtual then return item.profession or OTHER_GROUP end
     if not item.recipeID then
         return OTHER_GROUP
@@ -132,6 +134,10 @@ function GetSortedKeys()
         if groups[a] ~= groups[b] then
             return CompareGroups(groups[a], groups[b])
         end
+        -- Crafts asked for come first among what's for other characters.
+        local requestA = trackedItems[a].requestFor and 0 or 1
+        local requestB = trackedItems[b].requestFor and 0 or 1
+        if requestA ~= requestB then return requestA < requestB end
         local orderA = trackedItems[a].order or math.huge
         local orderB = trackedItems[b].order or math.huge
         if orderA ~= orderB then
