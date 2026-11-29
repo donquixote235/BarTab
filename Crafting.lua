@@ -7302,6 +7302,7 @@ function AddRecipeBarTooltip(item)
         end
     end
     for _, note in ipairs(sharedNotes) do GameTooltip:AddLine(note, 0.7, 0.7, 0.7, true) end
+    pcall(AddShortSourceLines, (RecipeBarRows(item)))
     pcall(AddRequirementLines, item)
     local pos, total = RecipePriority(item.forRecipe)
     if pos and total > 1 then
@@ -7426,6 +7427,7 @@ function AddMaterialBarTooltip(item)
             0.9, 0.9, 0.9, 1, 1, 1)
     end
     AddStorageLines(item.name)
+    if count < (item.goal or 0) then pcall(AddSourceLines, item.name) end
     GameTooltip:AddLine("Click: pick a recipe to craft", 0.7, 0.7, 0.7)
     GameTooltip:AddLine("Shift-click: craft the first that's ready", 0.7, 0.7, 0.7)
     GameTooltip:AddLine("Alt-click: craft everything that's ready", 0.7, 0.7, 0.7)

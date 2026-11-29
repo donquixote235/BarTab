@@ -48,6 +48,7 @@ HELP_TOPICS = {
         head("Profit and leveling:"),
         "  " .. cmd("/bartab profit") .. " (profession open) - what each recipe earns sold to a vendor or at auction, your way of counting materials.",
         "  " .. cmd("/bartab next") .. " - what to craft next: recipes ranked by what a skill point costs (or takes).",
+        "  " .. cmd("/bartab drops reset [name]") .. " - forget drop counts (all, or one vein, herb or creature).",
         "  " .. cmd("/bartab session") .. " - what you've crafted, gained in skill, gathered and spent since you logged in (" .. cmd("last") .. " for the session before).",
         "  In the list: hover for the breakdown, click to show the recipe, Shift-click to search the auction house, right-click to track.",
     },
@@ -580,6 +581,23 @@ SlashCmdList.BARTAB = function(message)
             Safe("bank", OfferBankWithdrawals)(true)
         else
             Print("Open your bank first; BarTab then offers to take out what your bars are short of.")
+        end
+
+    elseif command == "drops" then
+        local what = (args or ""):match("^[Rr]eset%s*(.*)$")
+        if not what then
+            Print("/bartab drops reset forgets every drop count; /bartab drops reset Copper Vein (or a creature's name) just that one.")
+        elseif what == "" then
+            settings.nodeStats, settings.mobStats = nil, nil
+            Print("Forgot all drop counts (veins, herbs and creatures). Node tooltips use the published rates again.")
+        else
+            local found
+            for _, list in ipairs({ settings.nodeStats or {}, settings.mobStats or {} }) do
+                for name in pairs(list) do
+                    if string.lower(name) == string.lower(what) then list[name] = nil; found = name end
+                end
+            end
+            Print(found and ("Forgot the drop counts for " .. found .. ".") or ("No drop counts for " .. what .. "."))
         end
 
     elseif command == "next" then

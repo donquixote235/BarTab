@@ -323,6 +323,7 @@ function ShowBarTooltip(owner)
             item.altName, item.goal, item.name), 1, 1, 1, true)
         GameTooltip:AddLine("Gather them, and BarTab offers to mail them at a mailbox.", 0.5, 1, 0.5, true)
         AddStorageLines(item.name)
+        pcall(AddSourceLines, item.name)
         GameTooltip:AddLine("Right-click: hide it, or turn this off", 0.7, 0.7, 0.7)
         GameTooltip:Show()
         return
@@ -383,6 +384,7 @@ function ShowBarTooltip(owner)
     AddSessionLines(item)
     AddChainLines(item)
     pcall(AddRequirementLines, item)
+    if GetBarCount(item) < (item.goal or 0) then pcall(AddSourceLines, item.name) end
     if item.noVendor then
         GameTooltip:AddLine("Not bought at vendors", 0.8, 0.8, 0.8)
     end
@@ -1273,6 +1275,99 @@ function AddCreatureTooltipLines(tooltip)
     for item in pairs(stats.skinItems or {}) do
         if not stats.items[item] then
             AddItemTooltipLines(tooltip, item, nil, true, function(_, short) return CreatureChanceText(stats, item, short, true) end)
+        end
+    end
+end
+
+-- Where to get an item: the veins, herbs and creatures it comes from, best
+-- first, from the published vein rates and your own counts.
+-- { { name, text, score } }; text is the chance ("about 1%; 0 in your 4"),
+-- nil for what a node always gives.
+function DropSources(item)
+    local list, seen = {}, {}
+    local function Add(name, text, score)
+        if seen[name] then return end
+        seen[name] = true
+        list[#list + 1] = { name = name, text = text, score = score or 0 }
+    end
+    local function NodeScore(node)
+        local stats = settings.nodeStats and settings.nodeStats[node]
+        local got = stats and stats.items[item]
+        if stats and stats.gathers >= NODE_STATS_ENOUGH and got and got.hits >= NODE_HITS_ENOUGH then
+            return got.qty / stats.gathers
+        end
+        for _, rate in ipairs(NODE_RATES[node] or {}) do
+            if rate[1] == item then return rate[2] / 100 * (rate[3] or 1) end
+        end
+        if stats and got then return got.qty / math.max(1, stats.gathers) end
+        return 1 -- an herb from its own node
+    end
+    for node, drops in pairs(NODE_DROPS) do
+        for _, drop in ipairs(drops) do
+            if drop == item then Add(node, DropChanceText(node, item), NodeScore(node)) end
+        end
+    end
+    for _, herb in ipairs(HERB_NODES) do
+        for _, drop in ipairs(NodeDrops(herb) or {}) do
+            if drop == item then
+                Add(herb .. (herb == item and " (herb)" or ""), DropChanceText(herb, item), NodeScore(herb))
+            end
+        end
+    end
+    for node, stats in pairs(settings.nodeStats or {}) do
+        if stats.items[item] and not seen[node .. " (herb)"] then Add(node, DropChanceText(node, item), NodeScore(node)) end
+    end
+    for name, stats in pairs(settings.mobStats or {}) do
+        for _, skinned in ipairs({ false, true }) do
+            local got = (skinned and stats.skinItems or stats.items or {})[item]
+            if got then
+                local count = skinned and (stats.skins or 0) or stats.loots
+                Add(name .. (skinned and "\0skin" or ""),
+                    (CreatureChanceText(stats, item, nil, skinned) or ""):gsub("^%(", ""):gsub("%)$", ""),
+                    got.qty / math.max(1, count))
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        return a.name < b.name
+    end)
+    -- (A creature's skinning is kept apart above; its text says "skinned".)
+    for _, source in ipairs(list) do source.name = source.name:gsub("%z.*$", "") end
+    return list
+end
+
+-- Bar tooltips: "Drops from:" and the best few sources.
+function AddSourceLines(item, most)
+    local list = DropSources(item)
+    if #list == 0 then return end
+    most = most or 3
+    GameTooltip:AddLine("Drops from:", 1, 0.82, 0)
+    for i, source in ipairs(list) do
+        if i > most then
+            GameTooltip:AddLine(("  and %d more"):format(#list - most), 0.6, 0.6, 0.6)
+            break
+        end
+        local text = source.text and source.text ~= "" and (" (" .. source.text:gsub("^%(", ""):gsub("%)$", "") .. ")") or ""
+        GameTooltip:AddLine("  " .. source.name .. text, 0.8, 0.8, 0.8)
+    end
+end
+
+-- A recipe bar: one line per material still short, its best two sources.
+function AddShortSourceLines(rows)
+    for _, row in ipairs(rows) do
+        if not row.vendor and row.count < row.goal then
+            local list = DropSources(row.name)
+            if #list > 0 then
+                local names = {}
+                for i = 1, math.min(2, #list) do
+                    local source = list[i]
+                    local text = source.text and source.text ~= "" and
+                        (" (" .. source.text:gsub("^%(", ""):gsub("%)$", "") .. ")") or ""
+                    names[#names + 1] = source.name .. text
+                end
+                GameTooltip:AddLine(row.name .. " from: " .. table.concat(names, ", "), 0.7, 0.7, 0.7, true)
+            end
         end
     end
 end
