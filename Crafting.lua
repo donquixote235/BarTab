@@ -404,15 +404,30 @@ function CraftState(item)
                 state = { recipeID = step.recipeID, name = step.name, plan = plan }
             end
         end
+        -- Short only of vendor items (thread, flux), everything else in hand
+        -- or makeable: name them (a gray tag), but it's not ready.
+        if not state then
+            local vendor, steps = {}, {}
+            local ok, feasible = pcall(ChainFeasible, real.recipeID, 1, {}, 0, { [real.recipeID] = true },
+                steps, real.profession, nil, vendor)
+            if ok and feasible and next(vendor) then
+                local list = {}
+                for _, entry in pairs(vendor) do list[#list + 1] = entry end
+                table.sort(list, function(a, b) return a.name < b.name end)
+                state = { vendorOnly = true, vendor = list }
+            end
+        end
     end
-    if state then
+    if state and state.vendorOnly then
+        state.unmet, state.ready = {}, false
+    elseif state then
         state.unmet = UnmetRequirements(state.recipeID)
         state.ready = #state.unmet == 0
     end
     -- Held up only by a station last time, ready now: you walked up to it (or
     -- lit the fire). A quiet ping, if wanted (settings.stationSound).
     local wasBlocked = stationBlocked[real.recipeID]
-    stationBlocked[real.recipeID] = (state and not state.ready) and true or nil
+    stationBlocked[real.recipeID] = (state and not state.ready and not state.vendorOnly) and true or nil
     if (wasBlocked and true or nil) ~= stationBlocked[real.recipeID] then
         CraftLog(("station %s: %s"):format(tostring(real.recipeID),
             stationBlocked[real.recipeID] and ("blocked by " .. table.concat(state.unmet, ", "))
@@ -455,6 +470,11 @@ function AddRequirementLines(item)
         else
             GameTooltip:AddLine(line.text, 1, 0.25, 0.25)
         end
+    end
+    if state and state.vendorOnly then
+        local buy = {}
+        for _, entry in ipairs(state.vendor) do buy[#buy + 1] = entry.count .. " " .. entry.name end
+        GameTooltip:AddLine("Buy at a vendor: " .. JoinNames(buy), 0.75, 0.75, 0.75, true)
     end
     -- At the forge with ore for the belt: say what a click does here.
     if state and state.ready and not state.final then

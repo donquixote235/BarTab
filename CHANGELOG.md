@@ -2,6 +2,7 @@
 
 ## 1.60.1.21
 
+- A bar held up only by vendor items (thread, flux), with everything else in hand or makeable, names them in gray on its right end ("Coarse Thread"), and the tooltip says "Buy at a vendor: 3 Coarse Thread". No tag when something else is missing too.
 - "Sound when I reach a station I can craft at" (Settings > Crafting, off by default): a short sound when you walk up to an anvil, forge, cooking fire or other station (or light a fire) and a bar becomes ready to craft there. Pick from Boop, Chime, Map ping or Ready check (each click on the button plays it). At most once every 10 seconds.
 - Fixed: "After crafting" (keep, move to Inactive, untrack) set from a bar's right-click menu only applied to that one ingredient's bar, so untracking a recipe after crafting could leave the rest of it behind (Runed Copper Gauntlets still showing its Rough Grinding Stones). It now applies to every bar of the recipe, and bars set up the old way are handled the same: if any of a recipe's bars has the rule, all of them follow it.
 

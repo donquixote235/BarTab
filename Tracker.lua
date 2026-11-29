@@ -1000,12 +1000,19 @@ function RefreshBar(bar, item, includeName)
     -- it's missing, or a glow when it can be made right here.
     local okState, state = pcall(CraftState, item)
     if not okState then state = nil end
-    SetRequirementTag(bar, state and not state.ready and state.unmet or nil)
+    if state and state.vendorOnly then
+        local names = {}
+        for _, entry in ipairs(state.vendor) do names[#names + 1] = entry.name end
+        SetRequirementTag(bar, names, true)
+    else
+        SetRequirementTag(bar, state and not state.ready and state.unmet or nil)
+    end
     SetReadyGlow(bar, settings.readyGlow ~= false and state and state.ready or false)
 end
 
--- A small red tag on the right end of the bar: "Anvil".
-function SetRequirementTag(bar, names)
+-- A small tag on the right end of the bar: a station or tool you're not by
+-- in red ("Anvil"), or vendor items still to buy in gray ("Coarse Thread").
+function SetRequirementTag(bar, names, vendor)
     if not names or #names == 0 then
         if bar.requirementTag and bar.requirementTag:IsShown() then
             bar.requirementTag:Hide()
@@ -1018,13 +1025,13 @@ function SetRequirementTag(bar, names)
     if not bar.requirementTag then
         local tag = (bar.textLayer or bar):CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         tag:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
-        tag:SetTextColor(1, 0.3, 0.3)
         if tag.SetWordWrap then tag:SetWordWrap(false) end
         bar.requirementTag = tag
     end
     local tag = bar.requirementTag
     local fontFile, _, fontFlags = GameFontHighlight:GetFont()
     if fontFile then tag:SetFont(fontFile, math.max(8, (settings.textSize or 12) - 2), fontFlags or "OUTLINE") end
+    if vendor then tag:SetTextColor(0.72, 0.72, 0.72) else tag:SetTextColor(1, 0.3, 0.3) end
     tag:SetText(table.concat(names, ", "))
     -- Never more than a third of the bar.
     local most = math.floor((bar:GetWidth() or 240) / 3)

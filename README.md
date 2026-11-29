@@ -41,7 +41,8 @@ A section only appears when it has something to show.
   your bags could make, with an alert when it's enough for the rest of the bar.
 - Stations and tools: a bar gets a glowing gold border when a click would craft it where you stand
   (materials in hand, or ones you can make first, and by the anvil or forge it
-  needs). One missing a station or tool names it in red on its right end, and
+  needs). One missing a station or tool names it in red on its right end (one
+  waiting only on vendor items names them in gray), and
   the tooltip lists each ("Requires Anvil"), red if you're not by it, blue if
   you are. A chain makes its materials at the forge, then stops until you're at
   the anvil.
