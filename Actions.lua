@@ -800,7 +800,7 @@ function ShowPriorityWindow()
         frame.intro:SetPoint("TOPLEFT", 18, -32)
         frame.intro:SetWidth(404)
         frame.intro:SetJustifyH("LEFT")
-        frame.intro:SetText("Shared materials go to crafts you can make now, then in this order:")
+        frame.intro:SetText("Shared materials go to your crafts in this order:")
         frame.rows = {}
         frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         frame:SetPoint("CENTER")
@@ -836,6 +836,9 @@ function DrawPriorityWindow()
         row:Show()
     end
     for index = shown + 1, #frame.rows do frame.rows[index]:Hide() end
+    frame.intro:SetText(settings.craftableFirst
+        and "Shared materials go to crafts you can make now, then in this order:"
+        or "Shared materials go to your crafts in this order:")
     local bottom = -50 - shown * 21
     frame.more:ClearAllPoints()
     frame.more:SetPoint("TOPLEFT", 22, bottom - 2)

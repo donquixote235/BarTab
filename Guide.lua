@@ -13,7 +13,10 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.18: the restock window") .. "\n\n"
+        text = H("New in 1.60.1.19: craft priority") .. "\n\n"
+            .. B .. "Recipes sharing a material get it in priority order; tooltips show where each stands. Right-click a bar for More > Change priority, or " .. C("/bartab priority") .. " for the full list.\n"
+            .. B .. "What a higher-priority recipe holds shows striped on the bar; right-click for \"Craft anyway\". \"Crafts you can make now go first\" is in Crafting settings.\n\n"
+            .. H("New in 1.60.1.18: the restock window") .. "\n\n"
             .. B .. C("/bartab restock") .. " (or \"Restock list...\" on the Crafting heading's right-click menu) opens a window of what your bars are short of and where to get it, with Ask... and auction house Search buttons. It updates as your bags change.\n"
             .. B .. "Putting away into a full bank reports only what went in.\n\n"
             .. H("New in 1.60.1.17: restocking") .. "\n\n"
@@ -166,7 +169,7 @@ GUIDE_PAGES = {
     {
         title = "Managing bars",
         text = H("Menus") .. "\n\n"
-            .. B .. "Right-click a bar: craft making materials first, Open recipe, Crafts, Rules (after crafting, stop tracking, count down, buy at vendors), Track more (its other ingredients, how to make a material), Move to Inactive, More (assign, unassign, share, Change priority) and Untrack. Priority is the order recipes get shared materials in, across sections, after crafts you can make now; Change priority > Show the full list... (or the Crafting heading's menu, or " .. C("/bartab priority") .. ") lists every craft in order with Up and Down buttons.\n"
+            .. B .. "Right-click a bar: craft making materials first, Open recipe, Crafts, Rules (after crafting, stop tracking, count down, buy at vendors), Track more (its other ingredients, how to make a material), Move to Inactive, More (assign, unassign, share, Change priority) and Untrack. Priority is the order recipes get shared materials in, across sections (with \"Crafts you can make now go first\" in Crafting settings, those come first); Change priority > Show the full list... (or the Crafting heading's menu, or " .. C("/bartab priority") .. ") lists every craft in order with Up and Down buttons.\n"
             .. B .. "Right-click the Crafting heading for the restock list and the craft priority list.\n"
             .. B .. "Right-click a heading: open the profession, Show bars (per ingredient, material or recipe), move all to Inactive, share, untrack all.\n"
             .. B .. "Ctrl-drag a bar to reorder; Ctrl-click a recipe bar to open its recipe.\n\n"
