@@ -2093,6 +2093,27 @@ function ChainText(plan)
     return ("%s first, then %d %s"):format(JoinNames(parts, 6), plan.crafts, recipeName)
 end
 
+-- Whether a paused chain belongs to a click on this recipe's bar: the
+-- recipe it's making, or one of its steps.
+function PausedChainIsFor(recipeID)
+    local job = chainJob
+    if not job then return false end
+    if job.forRecipe == recipeID then return true end
+    for _, step in ipairs(job.steps or {}) do
+        if step.recipeID == recipeID then return true end
+    end
+    return false
+end
+
+function DropPausedChain()
+    local job = chainJob
+    if not job then return end
+    chainJob = nil
+    local final = job.forRecipe and GetRecipeName(job.forRecipe)
+    CraftLog("dropped paused chain" .. (final and (" for " .. final) or ""))
+    if final then Print(("Stopped the paused chain for %s."):format(final)) end
+end
+
 -- From a click: true if it started (or asked about) a chain.
 function TryChainCraft(item, chosen, forced)
     if not (item and item.recipeID) or item.container or item.notLearned then return false end
@@ -2101,11 +2122,15 @@ function TryChainCraft(item, chosen, forced)
         Print("Stopped making materials first; still finishing a craft in progress.")
         return true
     end
-    -- Waiting on a click after the game ignored a craft: carry on.
+    -- Waiting on a click after the game ignored a craft: carry on, from a
+    -- click on the chain's own bar. A click on another recipe drops it.
     if chainJob and chainJob.paused then
-        chainJob.paused = nil
-        RunChainStep()
-        return true
+        if PausedChainIsFor(item.recipeID) then
+            chainJob.paused = nil
+            RunChainStep()
+            return true
+        end
+        DropPausedChain()
     end
     local mode = settings.chainCraft or "auto"
     if mode == "menu" and not forced then return false end
@@ -2150,7 +2175,7 @@ function StartChain(plan)
     if not plan.prepOnly then
         steps[#steps + 1] = { recipeID = plan.item.recipeID, crafts = plan.crafts, final = true, item = plan.item }
     end
-    chainJob = { steps = steps, index = 0 }
+    chainJob = { steps = steps, index = 0, forRecipe = plan.item.recipeID }
     Print("Making " .. ChainText(plan)
         .. ((plan.prepOnly and not plan.partial) and " (BarTab offers it when you visit one)." or ".")
         .. " Click the bar again to stop.")
@@ -7045,9 +7070,12 @@ function HandleMaterialBarClick(item)
         return
     end
     if chainJob and chainJob.paused then
-        chainJob.paused = nil
-        RunChainStep()
-        return
+        if chainJob.forMaterial == item then
+            chainJob.paused = nil
+            RunChainStep()
+            return
+        end
+        DropPausedChain()
     end
     local list = MaterialRecipes(item)
     if #list == 0 then return end
@@ -7090,7 +7118,7 @@ function HandleMaterialBarClick(item)
         steps[#steps + 1] = { recipeID = recipe.recipeID, crafts = recipe.ready, item = recipe.bar }
         parts[#parts + 1] = recipe.ready .. " " .. recipe.name
     end
-    chainJob = { steps = steps, index = 0 }
+    chainJob = { steps = steps, index = 0, forMaterial = item }
     Print("Crafting what's ready: " .. JoinNames(parts, 6) .. ". Click a bar to stop.")
     RunChainStep()
 end

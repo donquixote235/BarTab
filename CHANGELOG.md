@@ -2,6 +2,7 @@
 
 ## 1.60.1.20
 
+- A paused chain (waiting for a click after it was cancelled or the game ignored a craft) only carries on from a click on its own recipe's bar. Clicking another recipe now drops it and crafts what you clicked; before, the click resumed the old chain (Cerulean Dye clicked, Swim Speed Potion made).
 - Recipe bars show what you can make first: the lighter stretch (as on ingredient bars) for ingredients you could make from what you carry (Blackmouth Oil from your Oily Blackmouth for a Swim Speed Potion), and "Crafts: 0 (+1)" for crafts you could make by making materials first. The tooltip says so; clicking the bar does it.
 
 ## 1.60.1.19
