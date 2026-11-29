@@ -9163,7 +9163,7 @@ local function RequestRow(frame, index)
     local row = frame.rows[index]
     if row then return row end
     row = CreateFrame("Frame", nil, frame)
-    row:SetSize(REQUEST_WIDTH - REQUEST_LEFT - 36, 18)
+    row:SetSize(REQUEST_WIDTH - REQUEST_LEFT - 50, 18)
     row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     row.button:SetSize(64, 18)
     row.button:SetPoint("RIGHT", 0, 0)
@@ -9265,7 +9265,7 @@ function ShowRequestWindow()
             button:SetScript("OnClick", function(self)
                 frame.crafter = self.crafter
                 frame.profession = nil
-                frame.page = 1
+                frame.offset = 0
                 DrawRequestWindow()
             end)
             frame.crafterButtons[i] = button
@@ -9285,7 +9285,7 @@ function ShowRequestWindow()
             tab:SetPoint("TOPLEFT", REQUEST_LEFT + 10 + (i - 1) * (tabWidth + 2), -30)
             tab:SetScript("OnClick", function(self)
                 frame.profession = self.profession
-                frame.page = 1
+                frame.offset = 0
                 DrawRequestWindow()
             end)
             frame.tabs[i] = tab
@@ -9298,7 +9298,7 @@ function ShowRequestWindow()
         frame.search:SetSize(200, 20)
         frame.search:SetPoint("LEFT", frame.searchLabel, "RIGHT", 10, 0)
         frame.search:SetAutoFocus(false)
-        frame.search:SetScript("OnTextChanged", function() frame.page = 1 Safe("requests", DrawRequestWindow)() end)
+        frame.search:SetScript("OnTextChanged", function() frame.offset = 0 Safe("requests", DrawRequestWindow)() end)
         frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         frame.usable = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
         frame.usable:SetSize(22, 22)
@@ -9309,7 +9309,7 @@ function ShowRequestWindow()
         frame.usable.label:SetText("Usable by me")
         frame.usable:SetScript("OnClick", function(box)
             settings.requestUsableOnly = box:GetChecked() and true or nil
-            frame.page = 1
+            frame.offset = 0
             DrawRequestWindow()
         end)
         frame.usable:SetScript("OnEnter", function(self)
@@ -9322,16 +9322,31 @@ function ShowRequestWindow()
 
         frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         frame.more:SetPoint("TOPLEFT", REQUEST_LEFT + 14, -84 - REQUEST_LIST_ROWS * 19 - 4)
-        frame.prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.prev:SetSize(50, 18)
-        frame.prev:SetText("Prev")
-        frame.prev:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -72, -84 - REQUEST_LIST_ROWS * 19 - 2)
-        frame.prev:SetScript("OnClick", function() frame.page = math.max(1, (frame.page or 1) - 1) DrawRequestWindow() end)
-        frame.next = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.next:SetSize(50, 18)
-        frame.next:SetText("Next")
-        frame.next:SetPoint("LEFT", frame.prev, "RIGHT", 4, 0)
-        frame.next:SetScript("OnClick", function() frame.page = (frame.page or 1) + 1 DrawRequestWindow() end)
+        -- The recipe list scrolls: a bar on its right, and the mouse wheel.
+        frame.scroll = CreateFrame("Slider", nil, frame)
+        frame.scroll:SetOrientation("VERTICAL")
+        frame.scroll:SetSize(14, REQUEST_LIST_ROWS * 19 - 4)
+        frame.scroll:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -84)
+        frame.scroll.track = frame.scroll:CreateTexture(nil, "BACKGROUND")
+        frame.scroll.track:SetAllPoints(frame.scroll)
+        frame.scroll.track:SetColorTexture(0, 0, 0, 0.4)
+        frame.scroll:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+        local thumb = frame.scroll.GetThumbTexture and frame.scroll:GetThumbTexture()
+        if thumb then thumb:SetSize(18, 24) end
+        frame.scroll:SetValueStep(1)
+        if frame.scroll.SetObeyStepOnDrag then frame.scroll:SetObeyStepOnDrag(true) end
+        frame.scroll:SetScript("OnValueChanged", function(_, value)
+            value = math.floor(value + 0.5)
+            if not frame.drawing and value ~= (frame.offset or 0) then
+                frame.offset = value
+                DrawRequestWindow()
+            end
+        end)
+        frame:EnableMouseWheel(true)
+        frame:SetScript("OnMouseWheel", function(_, delta)
+            frame.offset = (frame.offset or 0) - delta * 3
+            DrawRequestWindow()
+        end)
 
         frame.bottomTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         frame.bottomTitle:SetPoint("TOPLEFT", REQUEST_LEFT + 12, -84 - REQUEST_LIST_ROWS * 19 - 30)
@@ -9342,7 +9357,7 @@ function ShowRequestWindow()
         frame:SetPoint("CENTER")
         requestFrame = frame
     end
-    frame.page = 1
+    frame.offset = 0
     frame.usable:SetChecked(settings.requestUsableOnly and true or false)
     DrawRequestWindow()
     frame:Show()
@@ -9467,19 +9482,18 @@ function DrawRequestWindow()
                     button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
             end
         end
-        local pages = math.max(1, math.ceil(#all / REQUEST_LIST_ROWS))
-        frame.page = math.min(frame.page or 1, pages)
-        local first = (frame.page - 1) * REQUEST_LIST_ROWS + 1
-        for i = first, math.min(#all, first + REQUEST_LIST_ROWS - 1) do lines[#lines + 1] = all[i] end
-        frame.more:SetText(#list == 0 and "No recipes match."
-            or (pages > 1 and ("Page " .. frame.page .. " of " .. pages .. " (" .. #list .. " recipes)")
-                or (#list .. (#list == 1 and " recipe" or " recipes"))))
-        frame.prev:SetShown(frame.page > 1)
-        frame.next:SetShown(frame.page < pages)
+        local most = math.max(0, #all - REQUEST_LIST_ROWS)
+        frame.offset = math.max(0, math.min(frame.offset or 0, most))
+        for i = frame.offset + 1, math.min(#all, frame.offset + REQUEST_LIST_ROWS) do lines[#lines + 1] = all[i] end
+        frame.more:SetText(#list == 0 and "No recipes match." or (#list .. (#list == 1 and " recipe" or " recipes")))
+        frame.drawing = true
+        frame.scroll:SetMinMaxValues(0, most)
+        frame.scroll:SetValue(frame.offset)
+        frame.drawing = nil
+        frame.scroll:SetShown(most > 0)
     else
         frame.more:SetText("Open a profession on your other characters once so BarTab knows their recipes.")
-        frame.prev:Hide()
-        frame.next:Hide()
+        frame.scroll:Hide()
     end
     local index = 0
     for i = 1, REQUEST_LIST_ROWS do
