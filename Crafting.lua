@@ -2466,7 +2466,7 @@ function RunChainStep(fromTimer)
     if fromTimer and not IsProfessionLoaded(stepItem) then
         job.paused = true
         job.index = job.index - 1
-        Print(("Next: %d %s (%s). Click the bar again to go on."):format(amount,
+        Print(("Next: %d %s (%s). Click the bar again (or press your craft-next key) to go on."):format(amount,
             GetRecipeName(step.recipeID) or step.name or "", stepItem.profession or "another profession"))
         return
     end
@@ -8200,6 +8200,14 @@ function BarCraftable(item)
 end
 
 function CraftNextReady()
+    -- A chain waiting for a key or click (its next step is in another
+    -- profession): carry it on first, whatever else is ready.
+    if chainJob and chainJob.paused then
+        chainJob.paused = nil
+        CraftLog("craft key: carrying on the paused chain")
+        RunChainStep()
+        return true
+    end
     local candidates = {}
     local elsewhere
     for _, key in ipairs(GetSortedKeys()) do
