@@ -577,6 +577,11 @@ ShowItemMenu = function(owner, itemKey)
             ShareKeys({ itemKey }, DisplayName(item))
         end }
     end
+    -- First or last in the whole list (across sections): the order shared
+    -- materials go in, and its place in its section.
+    if #more > 0 then more[#more + 1] = { divider = true } end
+    more[#more + 1] = { "Move to top", function() MoveToEnd(itemKey, true) end }
+    more[#more + 1] = { "Move to bottom", function() MoveToEnd(itemKey, false) end }
 
     if #entries > 0 then entries[#entries + 1] = { divider = true } end
     if item.inactive then
@@ -588,6 +593,41 @@ ShowItemMenu = function(owner, itemKey)
     entries[#entries + 1] = { "Untrack", function() UntrackItem(itemKey) end }
 
     ShowMenu(owner, DisplayName(item), entries)
+end
+
+-- Moves a bar (a recipe's: all its bars, in their order) to the start or the
+-- end of the list. The list order is shared across sections: it's the order
+-- recipes get shared materials in.
+function MoveToEnd(itemKey, toTop)
+    local item = trackedItems[itemKey]
+    if not item then return end
+    local keys = {}
+    for key, other in pairs(trackedItems) do
+        if key == itemKey or (item.recipeID and other.recipeID == item.recipeID
+            and not other.container and not other.virtual) then
+            keys[#keys + 1] = key
+        end
+    end
+    table.sort(keys, function(a, b) return (trackedItems[a].order or 0) < (trackedItems[b].order or 0) end)
+    local lowest, highest = math.huge, 0
+    for _, other in pairs(trackedItems) do
+        if other.order then
+            lowest = math.min(lowest, other.order)
+            highest = math.max(highest, other.order)
+        end
+    end
+    if lowest == math.huge then lowest = 1 end
+    for i, key in ipairs(keys) do
+        if toTop then
+            trackedItems[key].order = lowest - #keys - 1 + i
+        else
+            trackedItems[key].order = highest + i
+        end
+    end
+    UpdateBars()
+    Print(("%s moved to the %s of the list%s."):format(item.recipeID and (GetRecipeName(item.recipeID) or DisplayName(item))
+        or DisplayName(item), toTop and "top" or "bottom",
+        item.recipeID and (toTop and ": it gets shared materials first" or ": it gets shared materials last") or ""))
 end
 
 -- Untrack all (sections and subsections) ------------------------------------
