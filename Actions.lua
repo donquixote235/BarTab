@@ -1088,6 +1088,20 @@ local function AddRecipeMenuEntries(owner, root, noDivider)
     else
         root:CreateButton("Track in BarTab", function() Safe("track recipe", TrackRecipeQuick)(recipeID) end)
     end
+    -- Your other characters who know it: ask one to craft it for you.
+    local ok, askers = pcall(CraftersOfRecipe, recipeID)
+    if not ok or #askers == 0 then return end
+    local function Ask(asker)
+        return function() Safe("requests", AskCraftRequestCount)(asker.key, asker.itemID) end
+    end
+    if #askers == 1 then
+        root:CreateButton("Ask " .. CharacterName(askers[1].key) .. " to craft this...", Ask(askers[1]))
+    else
+        local submenu = root:CreateButton("Ask another character to craft this")
+        for _, asker in ipairs(askers) do
+            submenu:CreateButton(CharacterName(asker.key) .. "...", Ask(asker))
+        end
+    end
 end
 
 function HookRecipeMenuTag(tag)

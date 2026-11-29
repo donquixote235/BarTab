@@ -2,6 +2,8 @@
 
 ## 1.60.1.21
 
+- Right-click a recipe in the profession window for "Ask Vespera to craft this..." when another of your characters knows it (a submenu when several do): the same craft request as the craft requests window. Not for items that bind when picked up.
+- Fixed: "Other amount..." under a bar's Crafts menu asked how many to request from another character instead of sizing the bar (broken since 1.60.1.20).
 - The craft-next key carries on a paused chain first (one waiting for a key or click because its next step is in another profession), even when another bar above it is ready; before, it crafted that bar and dropped the chain. The "Next:" message mentions the key.
 - A bar held up only by vendor items (thread, flux), with everything else in hand or makeable, names them in gray on its right end ("Coarse Thread"), and the tooltip says "Buy at a vendor: 3 Coarse Thread". No tag when something else is missing too.
 - "Sound when I reach a station I can craft at" (Settings > Crafting, off by default): a short sound when you walk up to an anvil, forge, cooking fire or other station (or light a fire) and a bar becomes ready to craft there. Pick from Boop, Chime, Map ping or Ready check (each click on the button plays it). At most once every 10 seconds.

@@ -9386,7 +9386,25 @@ function AddCraftRequest(crafter, itemID, count)
     if requestFrame and requestFrame:IsShown() then Safe("requests", DrawRequestWindow)() end
 end
 
-function AskCraftCount(crafter, itemID)
+-- Your other characters who know a recipe (as of their last look at the
+-- profession), for "Ask ... to craft this": { { key, itemID } }. Not for
+-- what binds when picked up: it couldn't be mailed to you.
+function CraftersOfRecipe(recipeID)
+    local list = {}
+    if not recipeID then return list end
+    for _, key in ipairs(OtherCharacters()) do
+        for itemID, entry in pairs((settings.producers and settings.producers[key]) or {}) do
+            if entry.recipeID == recipeID then
+                local okBop, bop = pcall(ItemBindsOnPickup, itemID)
+                if not (okBop and bop) then list[#list + 1] = { key = key, itemID = itemID } end
+                break
+            end
+        end
+    end
+    return list
+end
+
+function AskCraftRequestCount(crafter, itemID)
     if not (StaticPopupDialogs and StaticPopup_Show) then
         AddCraftRequest(crafter, itemID, 1)
         return
@@ -9914,7 +9932,7 @@ function DrawRequestWindow()
                 local okMark, marked = pcall(MarkWithColor, craft.name, craft.color)
                 all[#all + 1] = { itemID = craft.itemID,
                     text = okMark and marked or craft.name,
-                    button = "Ask...", action = function() AskCraftCount(crafter, craft.itemID) end }
+                    button = "Ask...", action = function() AskCraftRequestCount(crafter, craft.itemID) end }
             end
         end
         local most = math.max(0, #all - REQUEST_LIST_ROWS)
