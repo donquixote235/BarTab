@@ -6635,23 +6635,87 @@ function RecipeClaims()
         end
     end
     table.sort(order, function(a, b) return a.order < b.order end)
-    local claims, left = {}, {}
+    -- Two passes. First, in list order, each recipe takes what its whole
+    -- crafts need, as many as your materials make (vendor-bought ones like
+    -- vials don't count: BarTab buys those). Then, in list order again,
+    -- each takes what's left toward its goal. So a recipe that can't be
+    -- crafted yet (Swim Speed Potion waiting on Swiftthistle) doesn't keep
+    -- the Briarthorn from one below that can (Lesser Healing Potion).
+    -- A recipe left short still shows what you have, noted as going to the
+    -- recipe that can craft now: shared[recipeID][name] = that recipe.
+    local claims, left, shared = {}, {}, {}
+    local function Have(recipe, reagent)
+        local name = string.lower(reagent.name)
+        local bar = recipe.bars[name]
+        local id = reagent.itemID or name
+        if left[id] == nil then left[id] = bar and CountItem(bar) or reagent.have end
+        return id, bar
+    end
+    local takenBy = {} -- item -> recipe that took it in the first pass
     for _, recipe in ipairs(order) do
-        local mine = {}
-        claims[recipe.recipeID] = mine
-        for _, reagent in ipairs(GetRecipeReagents(recipe.recipeID) or {}) do
-            local name = string.lower(reagent.name)
-            local bar = recipe.bars[name]
-            local id = reagent.itemID or name
-            if left[id] == nil then left[id] = bar and CountItem(bar) or reagent.have end
-            local wanted = bar and (bar.goal or 0) or reagent.need * recipe.planned
-            local count = math.max(0, math.min(left[id], wanted))
-            mine[name] = count
-            left[id] = left[id] - count
+        claims[recipe.recipeID] = {}
+        local reagents = GetRecipeReagents(recipe.recipeID) or {}
+        local crafts = recipe.planned
+        for _, reagent in ipairs(reagents) do
+            local id = Have(recipe, reagent)
+            if reagent.need and reagent.need > 0
+                and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
+                crafts = math.min(crafts, math.floor(left[id] / reagent.need))
+            end
+        end
+        if crafts > 0 then
+            for _, reagent in ipairs(reagents) do
+                local id = Have(recipe, reagent)
+                local take = math.min(left[id], reagent.need * crafts)
+                claims[recipe.recipeID][string.lower(reagent.name)] = take
+                left[id] = left[id] - take
+                if take > 0 then takenBy[id] = recipe.recipeID end
+            end
         end
     end
-    recipeClaims = { time = now, claims = claims }
+    for _, recipe in ipairs(order) do
+        local mine = claims[recipe.recipeID]
+        local reagents = GetRecipeReagents(recipe.recipeID) or {}
+        -- Blocked by something you don't have at all (not by sharing)?
+        local blocked = false
+        for _, reagent in ipairs(reagents) do
+            local bar = recipe.bars[string.lower(reagent.name)]
+            local total = bar and CountItem(bar) or reagent.have or 0
+            if reagent.need and total < reagent.need
+                and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
+                blocked = true
+            end
+        end
+        for _, reagent in ipairs(reagents) do
+            local name = string.lower(reagent.name)
+            local id, bar = Have(recipe, reagent)
+            local wanted = bar and (bar.goal or 0) or reagent.need * recipe.planned
+            local already = mine[name] or 0
+            local take = math.max(0, math.min(left[id], wanted - already))
+            left[id] = left[id] - take
+            mine[name] = already + take
+            -- Short, and a recipe that can craft now took some: show what
+            -- you have (up to the goal), marked as going there.
+            if blocked and mine[name] < wanted and takenBy[id] and takenBy[id] ~= recipe.recipeID then
+                local total = bar and CountItem(bar) or reagent.have or 0
+                local shown = math.min(wanted, total)
+                if shown > mine[name] then
+                    shared[recipe.recipeID] = shared[recipe.recipeID] or {}
+                    shared[recipe.recipeID][name] = takenBy[id]
+                    mine[name] = shown
+                end
+            end
+        end
+    end
+    recipeClaims = { time = now, claims = claims, shared = shared }
     return claims
+end
+
+-- Ingredients a recipe shows but that go to a recipe that can craft now:
+-- { [name] = recipeID }.
+function RecipeShared(recipeID)
+    RecipeClaims()
+    return (recipeClaims and recipeClaims.shared and recipeClaims.shared[recipeID]) or {}
 end
 
 -- " Copper Bar (you have 6) also goes to recipes above it in your list."
@@ -6668,7 +6732,7 @@ function ClaimedByEarlierText(recipeID)
         end
     end
     if #parts == 0 then return nil end
-    return " Recipes above it in your list use " .. JoinNames(parts, 4) .. "."
+    return " Other recipes in your list use " .. JoinNames(parts, 4) .. "."
 end
 
 function RecipeBarRows(item)
@@ -6833,7 +6897,8 @@ function AddRecipeBarTooltip(item)
     local units, needed, have, planned = RecipeBarCounts(item)
     GameTooltip:AddLine(("You have %d of %d materials; enough for %d of %d planned %s."):format(units, needed,
         have, planned, planned == 1 and "craft" or "crafts"), 1, 1, 1, true)
-    local bought = {}
+    local bought, sharedNotes = {}, {}
+    local shared = RecipeShared(item.forRecipe)
     for _, row in ipairs((RecipeBarRows(item))) do
         if row.vendor then
             bought[#bought + 1] = ("%s (%d / %d)"):format(row.name, row.count, row.goal)
@@ -6841,8 +6906,14 @@ function AddRecipeBarTooltip(item)
             local done = row.count >= row.goal
             GameTooltip:AddDoubleLine(row.name, ("%d / %d"):format(row.count, row.goal), 0.9, 0.9, 0.9,
                 done and 0.3 or 1, done and 1 or 0.5, done and 0.3 or 0.25)
+            local other = shared[string.lower(row.name)]
+            if other then
+                sharedNotes[#sharedNotes + 1] = ("Your %s goes to %s for now, which you can craft."):format(
+                    row.name, GetRecipeName(other) or "another recipe")
+            end
         end
     end
+    for _, note in ipairs(sharedNotes) do GameTooltip:AddLine(note, 0.7, 0.7, 0.7, true) end
     if #bought > 0 then
         GameTooltip:AddLine("Bought from vendors (not counted): " .. table.concat(bought, ", "), 0.7, 0.7, 0.7, true)
     end

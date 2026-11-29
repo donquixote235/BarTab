@@ -2,6 +2,7 @@
 
 ## 1.60.1.19
 
+- Shared materials go to recipes you can craft first: a recipe higher in your list that can't be crafted yet (Swim Speed Potion waiting on Swiftthistle) no longer keeps your Briarthorn from one below that can (Lesser Healing Potion). Recipes that can make whole crafts take what those need first, in list order; then the rest is shared in list order as before. The blocked recipe still shows what you have, and its tooltip says where it's going ("Your Briarthorn goes to Lesser Healing Potion for now, which you can craft").
 - `/bartab debug perf` (Performance in the debug window) also times BarTab's other work: the checks it runs when your bags change, item tooltip lines, quest item buttons, the craft ticker and each event, with the slowest single call, and shows BarTab's memory use.
 
 ## 1.60.1.18
