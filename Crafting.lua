@@ -4900,7 +4900,6 @@ PROFESSION_TOOLS = {
 -- Multi-tools: each counts as these tools (by name, so any version counts).
 MULTI_TOOLS = {
     ["Gnomish Army Knife"] = { "Blacksmith Hammer", "Mining Pick", "Skinning Knife", "Arclight Spanner" },
-    ["Gnomish Pocket Knife"] = { "Blacksmith Hammer", "Mining Pick", "Skinning Knife", "Arclight Spanner" },
 }
 
 -- What the game says about a tool your recipes need: true (you have it, or
