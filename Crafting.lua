@@ -5041,6 +5041,14 @@ function OfferVendorSales(force, fromOption)
         end
         return
     end
+    -- Arriving at a vendor: only everything you've chosen to keep (unticked
+    -- before, or tools and food kept by default)? Don't ask. /bartab sell
+    -- (force) still shows them, to change your mind.
+    if not force and not fromOption then
+        local anyTicked = false
+        for _, row in ipairs(rows) do if row.checked then anyTicked = true break end end
+        if not anyTicked then return end
+    end
     ShowItemPrompt({
         kind = "sell",
         title = "BarTab: sell what you crafted",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.24
+
+- At a vendor, the "sell what you crafted" window no longer opens when everything on it is something you've chosen to keep (unticked before, or a tool kept by default). It opens again as soon as there's something new to sell; `/bartab sell` always opens it, to change your mind.
+
 ## 1.60.1.23
 
 - A gather only counts toward a node if its loot includes something that node gives, so a vein mined right after hovering an herb isn't counted as the herb.
