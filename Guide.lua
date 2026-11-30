@@ -13,7 +13,10 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.23: drop counts and fishing") .. "\n\n"
+        text = H("New in 1.60.1.24: fewer clicks") .. "\n\n"
+            .. B .. "The sell, mail and put-away windows stay closed when everything on them is something you've unticked.\n"
+            .. B .. "The craft key needs fewer presses, and Untrack on a recipe bar removes the whole recipe.\n\n"
+            .. H("New in 1.60.1.23: drop counts and fishing") .. "\n\n"
             .. B .. C("/bartab drops") .. " lists everything counted from gathering, looting and fishing, by category, search or character, with Reset buttons.\n"
             .. B .. "Fishing is counted by zone, subzone and pool, and fish are marked freshwater or saltwater.\n\n"
             .. H("New in 1.60.1.22: drop chances and where to get it") .. "\n\n"
