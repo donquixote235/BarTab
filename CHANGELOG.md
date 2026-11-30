@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.25
+
+- Fixed: "Alert when you can make the rest" never fired for "Make until I have..." bars (the ones counting what a recipe makes, like Rough Blasting Powder 42 / 56), and they never showed the lighter "could make" stretch. Both now use the crafts your materials allow: "Rough Blasting Powder: you have the materials to make the last 14 (for 56)."
+
 ## 1.60.1.24
 
 - Fixed: the craft key (or a click) sometimes needed several presses when the profession wasn't loaded. The game ignores a craft asked for after loading a profession behind the scenes, so the next press has to find it loaded; BarTab was closing it as idle after a couple of seconds, so every press started over. It now stays loaded for a minute after BarTab crafts in it, so the second press always crafts. (The game takes no craft in the same press that loads a profession, so a chain from smelting to Blacksmithing needs one press for that; BarTab now says so within a second: "Blacksmithing is loaded now; press your craft key again to make Copper Chain Belt.")

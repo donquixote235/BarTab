@@ -760,9 +760,16 @@ function RecipeExtraCrafts(item)
 end
 
 function MakeableCount(item, count)
-    if item.container or IsOutputBar(item) then return 0 end
+    if item.container then return 0 end
     local short = (item.goal or 0) - count
     if short <= 0 then return 0 end
+    -- A "Make until I have..." bar counts what the recipe makes: what you
+    -- could make is the crafts your materials allow times what each makes.
+    if IsOutputBar(item) then
+        local craftable = GetCraftableCount(item.recipeID) or 0
+        local _, perCraft = GetRecipeOutput(item.recipeID)
+        return math.min(short, craftable * math.max(1, perCraft or 1))
+    end
     makeableCache = makeableCache or {}
     if makeableCache[item] then return makeableCache[item] end
     if item.recBar then
@@ -829,8 +836,13 @@ function UpdateMakeable(bar, item, count, itemKey)
         local before = makeableReady[itemKey]
         makeableReady[itemKey] = ready
         if before == false and ready and settings.makeableAlerts ~= false then
-            PlayGoalAlert(("%s: you have the materials to make the rest (%d %s for %s)."):format(
-                item.name, item.goal - count, item.name, DisplayName(item)))
+            if IsOutputBar(item) then
+                PlayGoalAlert(("%s: you have the materials to make the last %d (for %d)."):format(
+                    item.name, item.goal - count, item.goal))
+            else
+                PlayGoalAlert(("%s: you have the materials to make the rest (%d %s for %s)."):format(
+                    item.name, item.goal - count, item.name, DisplayName(item)))
+            end
         end
     end
 end
