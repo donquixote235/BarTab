@@ -5810,10 +5810,14 @@ function OfferBankDeposits(force)
         return
     end
     local rows = {}
+    local anyTicked = false
     for _, entry in ipairs(list) do
         rows[#rows + 1] = { entry = entry, count = entry.count, max = entry.count,
             checked = not kept[entry.itemID], label = entry.name, note = "you have " .. entry.count }
+        if not kept[entry.itemID] then anyTicked = true end
     end
+    -- Only what you've chosen to keep: don't ask (/bartab bank put still shows it).
+    if not anyTicked and not force then return end
     ShowItemPrompt({
         kind = "put",
         title = "BarTab: put away in the bank",
@@ -7567,7 +7571,7 @@ function OfferMailSends(force)
         asks = okAsk and asks or {}
         local okCraft, made = pcall(CraftRequestSends)
         for _, send in ipairs((okCraft and made) or {}) do asks[#asks + 1] = send end
-        if #asks > 0 then ShowMailPrompt(asks) end
+        if #asks > 0 and not AllMailKept(asks) then ShowMailPrompt(asks) end
         return
     end
     -- /bartab mail starts over: a letter left half done (Escape, or the
@@ -7582,7 +7586,18 @@ function OfferMailSends(force)
         if force then Print("Nothing your other characters' bars need that you have spare.") end
         return
     end
+    -- Arriving at a mailbox with only what you've unticked before: don't
+    -- ask. /bartab mail (force) still shows it.
+    if not force and AllMailKept(sends) then return end
     ShowMailPrompt(sends)
+end
+
+function AllMailKept(sends)
+    local kept = MailKept()
+    for _, send in ipairs(sends) do
+        if not kept[MailKeptKey(send)] then return false end
+    end
+    return true
 end
 
 -- The mail prompt: a row per item and character, each with a checkbox and
