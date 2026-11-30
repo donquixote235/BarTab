@@ -213,6 +213,21 @@ function CraftNow(item, amount)
     -- and asking again outside a click is blocked. No cast after a moment:
     -- say so, and let the next click pick up where this left off.
     local started = crafting
+    -- Just loaded behind the scenes: its recipes may not have been ready for
+    -- the order. Half a second on, no cast yet: ask once more. (If the game
+    -- only takes crafts during a key press or click, this one is ignored too,
+    -- and the next press does it.)
+    if silent.loaded then
+        C_Timer.After(0.5, function()
+            if crafting ~= started or started.cast or CastingNow() then return end
+            CraftLog("no cast after 0.5s; asking again")
+            local okAgain = pcall(C_TradeSkillUI.CraftRecipe, item.recipeID, amount)
+            if not okAgain then CraftLog("asking again failed") end
+            C_Timer.After(0.5, function()
+                CraftLog((started.cast or CastingNow()) and "asking again worked" or "asking again: still no cast")
+            end)
+        end)
+    end
     -- (Allows for the global cooldown after a craft that just finished.)
     C_Timer.After(3, function()
         if crafting ~= started or started.cast or CastingNow() then return end
