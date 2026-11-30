@@ -163,7 +163,7 @@ GUIDE_PAGES = {
     {
         title = "Shopping",
         text = H("Vendors") .. "\n\n"
-            .. "At a vendor that sells something your Crafting bars are short of (thread, dye, vials), BarTab lists it with the cost and offers to buy it. It never spends more than your per-visit limit (1g unless you change it). Untick \"Buy materials at vendors\" (a bar's right-click menu, Rules) to leave that recipe out.\n\n"
+            .. "At a vendor that sells something your Crafting bars are short of (thread, dye, vials), BarTab lists it with the cost and offers to buy it. It never spends more than your per-visit limit (1g unless you change it). Untick \"Buy materials at vendors\" (a bar's right-click menu, Rules) to leave that recipe out. A vendor selling a tool one of your professions needs that you don't have (a Blacksmith Hammer, a Mining Pick, a fishing pole) offers to buy it, with \"Don't ask again\".\n\n"
             .. H("Your bank") .. "\n\n"
             .. "At your bank, BarTab offers to take out what your bars are short of, moving only as much as you need. " .. C("/bartab bank") .. " asks again while the bank is open.\n\n"
             .. "Then it offers to put away crafting materials none of your bars use (ore, herbs, cloth, leather, parts), leaving anything your other characters need and vendor-bought things like thread. " .. C("/bartab bank put") .. " offers again. You can set it to ask, do it automatically, or stay off for each character (Shopping settings).\n\n"

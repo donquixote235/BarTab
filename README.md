@@ -72,6 +72,7 @@ A section only appears when it has something to show.
 - At your bank, BarTab offers to take out what your bars are short of, only as much as you need (`/bartab bank`), then to put away crafting materials none of your bars use (`/bartab bank put`). Both use a window where you untick items or change amounts; what you untick from putting away is remembered.
 - At a mailbox, BarTab offers to take everything from the letters your other characters sent with BarTab (`/bartab mail take`); other mail is left alone.
 - At a vendor, BarTab offers to sell what you crafted that no bar or other character needs (`/bartab sell`): common quality only unless you include uncommon (green) and better, with food, potions and crafting tools unticked to start and an option to keep a stack of each. What you untick is remembered.
+- A vendor selling a tool one of your professions needs that you don't have (Blacksmith Hammer, Mining Pick, Skinning Knife, a fishing pole) offers to buy it.
 - Crafted green (and better) gear no bar uses is offered in the mail window to your character with Enchanting, to disenchant (Characters settings: which character, or nobody).
 - The mail window remembers what you untick; "Mail all I have of each" applies to that time only.
 - Bag space warnings: a chat message when your bags get down to 2 free slots and when they're full; a crafting bar with no room for what it makes says so instead of trying.

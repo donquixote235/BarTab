@@ -4869,6 +4869,7 @@ vendorWatcher:SetScript("OnEvent", function(_, event)
         return
     end
     merchantOpen = true
+    toolAskedThisVisit = {}
     -- The vendor's list can take a moment to fill in.
     C_Timer.After(0.3, function()
         if MerchantFrame and MerchantFrame.IsShown and not MerchantFrame:IsShown() then return end
@@ -4878,7 +4879,119 @@ vendorWatcher:SetScript("OnEvent", function(_, event)
     C_Timer.After(0.8, function()
         if merchantOpen then Safe("vendor sell", OfferVendorSales)() end
     end)
+    C_Timer.After(1.2, function()
+        if merchantOpen then Safe("vendor tools", OfferProfessionTools)() end
+    end)
 end)
+
+-- Profession tools ------------------------------------------------------------
+-- A vendor selling a tool one of your professions needs (a Blacksmith Hammer,
+-- a Mining Pick, a fishing pole...) that you don't have in your bags, bank
+-- or hands: offer to buy it. "Don't ask again" is per character, per tool
+-- (settings.toolDeclined[character][itemID]); "Not now" until next time.
+PROFESSION_TOOLS = {
+    { profession = "Blacksmithing", name = "Blacksmith Hammer", id = 5956 },
+    { profession = "Mining", name = "Mining Pick", id = 2901 },
+    { profession = "Skinning", name = "Skinning Knife", id = 7005 },
+    { profession = "Engineering", name = "Arclight Spanner", id = 6219 },
+    { profession = "Fishing", name = "Fishing Pole", fishingPole = true },
+}
+
+function MyProfessionNames()
+    local names = {}
+    if not (GetProfessions and GetProfessionInfo) then return names end
+    local indexes = { GetProfessions() }
+    for i = 1, 6 do
+        if indexes[i] then
+            local ok, name = pcall(GetProfessionInfo, indexes[i])
+            if ok and name then names[name] = true end
+        end
+    end
+    return names
+end
+
+-- Fishing poles: weapons of the fishing pole kind (class 2, subclass 20).
+function IsFishingPole(itemID)
+    if not itemID then return false end
+    local info = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not info then return false end
+    local ok, _, _, _, _, _, classID, subclassID = pcall(info, itemID)
+    return ok and classID == 2 and subclassID == 20
+end
+
+function HasTool(tool)
+    if tool.fishingPole then
+        local equipped = GetInventoryItemID and GetInventoryItemID("player", 16)
+        if IsFishingPole(equipped) then return true end
+        for id in pairs(ScanBags().byID) do
+            if IsFishingPole(id) then return true end
+        end
+        local snapshot = settings.inventory and settings.inventory[CharacterKey()]
+        for id in pairs((snapshot and snapshot.bank) or {}) do
+            if IsFishingPole(id) then return true end
+        end
+        return false
+    end
+    if CountOwned(tool.id) > 0 then return true end
+    if IsEquippedItem and IsEquippedItem(tool.id) then return true end
+    return false
+end
+
+toolAskedThisVisit = {}
+function OfferProfessionTools()
+    if not (merchantOpen and GetMerchantNumItems and StaticPopupDialogs and StaticPopup_Show) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local mine = MyProfessionNames()
+    settings.toolDeclined = settings.toolDeclined or {}
+    local declined = settings.toolDeclined[CharacterKey()] or {}
+    for _, tool in ipairs(PROFESSION_TOOLS) do
+        local key = tool.id or tool.name
+        if mine[tool.profession] and not declined[key] and not toolAskedThisVisit[key] and not HasTool(tool) then
+            -- The vendor's cheapest one (fishing poles come in several).
+            local best
+            for index = 1, GetMerchantNumItems() do
+                local name, price, _, available, goldOnly = GetMerchantSlot(index)
+                local id = GetMerchantSlotID(index)
+                local fits = tool.fishingPole and IsFishingPole(id) or (id and id == tool.id)
+                    or (not id and name == tool.name)
+                if fits and goldOnly and available ~= 0 and price and (not best or price < best.price) then
+                    best = { index = index, name = name or tool.name, price = price }
+                end
+            end
+            if best then
+                toolAskedThisVisit[key] = true
+                StaticPopupDialogs.BARTAB_BUY_TOOL = StaticPopupDialogs.BARTAB_BUY_TOOL or {
+                    text = "",
+                    button1 = "Buy",
+                    button2 = "Not now",
+                    button3 = "Don't ask again",
+                    OnAccept = function(_, data)
+                        if merchantOpen and BuyMerchantItem then
+                            BuyMerchantItem(data.index, 1)
+                            Print("Bought a " .. data.name .. ".")
+                        end
+                    end,
+                    OnAlt = function(_, data)
+                        settings.toolDeclined = settings.toolDeclined or {}
+                        settings.toolDeclined[CharacterKey()] = settings.toolDeclined[CharacterKey()] or {}
+                        settings.toolDeclined[CharacterKey()][data.key] = true
+                        Print("BarTab won't offer a " .. data.name .. " again on this character.")
+                    end,
+                    -- Answered (any way): the next tool this vendor has, if any.
+                    OnHide = function()
+                        C_Timer.After(0.3, function() Safe("vendor tools", OfferProfessionTools)() end)
+                    end,
+                    timeout = 0, whileDead = false, hideOnEscape = true,
+                }
+                -- (Written out here: a popup takes only two fill-ins.)
+                StaticPopupDialogs.BARTAB_BUY_TOOL.text = ("BarTab: this vendor sells a %s for %s. %s needs one, and you don't have one. Buy it?"):format(
+                    best.name, MoneyText(best.price), tool.profession)
+                StaticPopup_Show("BARTAB_BUY_TOOL", nil, nil, { index = best.index, name = best.name, key = key })
+                return -- one at a time; answering it offers the next
+            end
+        end
+    end
+end
 
 -- Selling what you crafted -------------------------------------------------------
 -- At a vendor: things you made with your recipes (skill-up crafts: daggers,
