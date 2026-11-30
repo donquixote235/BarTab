@@ -1,12 +1,13 @@
-# BarTab 1.60.1.24: fewer clicks
+# BarTab 1.60.1.25: features tab and tool offers
 
 A /reload is enough after installing; no new files this time.
 
-## Improved
+## New
 
-- The sell, mail and put-away windows no longer open by themselves when everything on them is something you've unticked before (or, when selling, a tool kept by default). They open again as soon as there's something new; `/bartab sell`, `/bartab mail` and `/bartab bank put` always open them.
+- **Features tab:** every optional BarTab feature in one list in the settings, each with an on/off switch and a description. New switches include station and vendor tags on bars, stripes for held materials, vein/herb/creature tooltip lines (now separate from item tooltips), "Drops from:" on bar tooltips, counting drops at all, and the login notes about requests. A feature turned off disappears entirely.
+- **Profession tools at vendors:** a vendor selling a tool you need and don't have (Blacksmith Hammer, Mining Pick, Skinning Knife, Arclight Spanner, a fishing pole) offers to buy it: Buy, Not now or Don't ask again. A tool another profession's recipe needs counts too ("Handful of Copper Bolts needs one"). Anything the game accepts in its place, or a Gnomish Army Knife, counts as having one. "Offer profession tools at vendors" turns it off.
 
 ## Fixed
 
-- The craft key (or a click) sometimes took several presses when the profession wasn't loaded. BarTab now keeps a profession it loaded for a minute after crafting in it, so the next press crafts. The game takes no craft in the same press that loads a profession, so a chain from smelting to Blacksmithing needs one press for that; BarTab says so within a second.
-- Untrack on a recipe bar (one bar per recipe) removes the whole recipe, not just its first ingredient.
+- "Alert when you can make the rest" now works on "Make until I have..." bars (Rough Blasting Powder 42 / 56), and they show the lighter "could make" stretch.
+- Turning off "Glowing border around bars you can craft right here" and "Sum up the last session at login" now sticks.

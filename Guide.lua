@@ -13,7 +13,11 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.24: fewer clicks") .. "\n\n"
+        text = H("New in 1.60.1.25: features tab and tool offers") .. "\n\n"
+            .. B .. "A Features tab in the settings turns each optional feature on or off.\n"
+            .. B .. "A vendor selling a profession tool you need and don't have offers to buy it.\n"
+            .. B .. "\"Make until I have...\" bars now alert when you can make the rest.\n\n"
+            .. H("New in 1.60.1.24: fewer clicks") .. "\n\n"
             .. B .. "The sell, mail and put-away windows stay closed when everything on them is something you've unticked.\n"
             .. B .. "The craft key needs fewer presses, and Untrack on a recipe bar removes the whole recipe.\n\n"
             .. H("New in 1.60.1.23: drop counts and fishing") .. "\n\n"
