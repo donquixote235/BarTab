@@ -1230,6 +1230,18 @@ function RecordNodeLoot()
         end
     end
     if not next(items) then return end
+    -- The loot must include something this node gives (its ore, or the herb
+    -- itself), or it came from another node: a vein mined right after
+    -- hovering an herb isn't counted as the herb.
+    local fits = false
+    for _, drop in ipairs(NodeDrops(lastNode) or {}) do
+        if items[drop] then fits = true break end
+    end
+    if not fits then
+        if CraftLog then CraftLog("node loot doesn't fit " .. lastNode .. "; not counted") end
+        lastNode = nil
+        return
+    end
     local stats = AddDropCount("nodeStats", lastNode, "gathers", "items", items)
     if CraftLog then CraftLog("node loot: " .. lastNode .. " #" .. stats.gathers) end
     -- One gather per hover or cast (a vein mined again counts again).

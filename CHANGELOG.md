@@ -2,6 +2,7 @@
 
 ## 1.60.1.23
 
+- A gather only counts toward a node if its loot includes something that node gives, so a vein mined right after hovering an herb isn't counted as the herb.
 - `/bartab drops` (or "Drop counts" on the minimap menu) opens a window of everything BarTab has counted from gathering, looting and fishing, grouped by veins and herbs, creatures and fishing spots: "Copper Vein: 125 gathered", "Malachite: 6, in 6 of 125 gathers (4.8%)". Tabs show one category (Veins and herbs, Creatures, Fishing), a search box narrows it to a source or item ("boar", "malachite"), and a character choice shows one character's counts or all of them. Counts are kept per character from this version on (earlier ones show under All characters). Every source and every item under it has a Reset button; on one character, it forgets just their share and takes it off the total. Reset all (or Reset <character>) asks first. It scrolls when the list is long.
 - Removed `/bartab restock chat`: the restock window now scrolls (mouse wheel) when the list is longer than fits, so the chat version had nothing left to add.
 - Removed the "Shared:" button's "Count all" choices (and the button): every bar counting all of a shared material worked against craft priority, the held-material stripes and "Craft anyway". Shared materials are always shared out now. In Crafting settings, the border and station sound have their own "Crafting stations" heading.
