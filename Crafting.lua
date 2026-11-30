@@ -4902,22 +4902,32 @@ MULTI_TOOLS = {
     ["Gnomish Army Knife"] = { "Blacksmith Hammer", "Mining Pick", "Skinning Knife", "Arclight Spanner" },
 }
 
--- What the game says about a tool your recipes need: true (you have it, or
--- something that counts), false (you don't), nil (no recipe of yours asks).
+-- What the game says about a tool your recipes need, whatever their
+-- profession (Handful of Copper Bolts, Engineering, needs a Blacksmith
+-- Hammer): true (you have it, or something that counts), false (a recipe of
+-- yours needs it and you don't), nil (no recipe of yours asks). Your known
+-- recipes and the ones on your bars.
 function ToolRequirementMet(tool)
-    local mine = settings.producers and settings.producers[CharacterKey()] or {}
-    local answer
-    for _, entry in pairs(mine) do
-        if entry.profession == tool.profession and entry.recipeID then
-            for _, requirement in ipairs(RecipeRequirements(entry.recipeID)) do
-                if requirement.name == tool.name then
-                    if requirement.met then return true end
-                    answer = false
-                end
+    local recipes = {}
+    for _, entry in pairs((settings.producers and settings.producers[CharacterKey()]) or {}) do
+        if entry.recipeID then recipes[entry.recipeID] = true end
+    end
+    for _, item in pairs(trackedItems) do
+        if item.recipeID and not item.container then recipes[item.recipeID] = true end
+    end
+    -- (Second result: a recipe that needs it, to name in the offer; one on
+    -- your bars first.)
+    local answer, needing
+    for recipeID in pairs(recipes) do
+        for _, requirement in ipairs(RecipeRequirements(recipeID)) do
+            if requirement.name == tool.name then
+                if requirement.met then return true end
+                answer = false
+                if not needing or IsTrackedRecipe(recipeID) then needing = recipeID end
             end
         end
     end
-    return answer
+    return answer, needing
 end
 
 -- Whether something you own counts as the tool: a multi-tool in your bags,
@@ -4993,7 +5003,12 @@ function OfferProfessionTools()
     local declined = settings.toolDeclined[CharacterKey()] or {}
     for _, tool in ipairs(PROFESSION_TOOLS) do
         local key = tool.id or tool.name
-        if mine[tool.profession] and not declined[key] and not toolAskedThisVisit[key] and not HasTool(tool) then
+        -- Needed: your profession uses it, or a recipe of yours (any
+        -- profession) says it's missing.
+        local met, needingRecipe = nil, nil
+        if not tool.fishingPole then met, needingRecipe = ToolRequirementMet(tool) end
+        local needed = mine[tool.profession] or met == false
+        if needed and not declined[key] and not toolAskedThisVisit[key] and not HasTool(tool) then
             -- The vendor's cheapest one (fishing poles come in several).
             local best
             for index = 1, GetMerchantNumItems() do
@@ -5031,8 +5046,10 @@ function OfferProfessionTools()
                     timeout = 0, whileDead = false, hideOnEscape = true,
                 }
                 -- (Written out here: a popup takes only two fill-ins.)
+                local who = mine[tool.profession] and tool.profession
+                    or (needingRecipe and GetRecipeName(needingRecipe)) or tool.profession
                 StaticPopupDialogs.BARTAB_BUY_TOOL.text = ("BarTab: this vendor sells a %s for %s. %s needs one, and you don't have one. Buy it?"):format(
-                    best.name, MoneyText(best.price), tool.profession)
+                    best.name, MoneyText(best.price), who)
                 StaticPopup_Show("BARTAB_BUY_TOOL", nil, nil, { index = best.index, name = best.name, key = key })
                 return -- one at a time; answering it offers the next
             end
