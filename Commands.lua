@@ -47,7 +47,7 @@ HELP_TOPICS = {
         head("Profit and leveling:"),
         "  " .. cmd("/bartab profit") .. " (profession open) - what each recipe earns sold to a vendor or at auction, your way of counting materials.",
         "  " .. cmd("/bartab next") .. " - what to craft next: recipes ranked by what a skill point costs (or takes).",
-        "  " .. cmd("/bartab drops reset [name]") .. " - forget drop counts (all, or one vein, herb or creature).",
+        "  " .. cmd("/bartab drops") .. " - everything BarTab has counted from gathering, looting and fishing, with Reset buttons (" .. cmd("/bartab drops reset [name]") .. " also works).",
         "  " .. cmd("/bartab session") .. " - what you've crafted, gained in skill, gathered and spent since you logged in (" .. cmd("last") .. " for the session before).",
         "  In the list: hover for the breakdown, click to show the recipe, Shift-click to search the auction house, right-click to track.",
     },
@@ -581,7 +581,7 @@ SlashCmdList.BARTAB = function(message)
     elseif command == "drops" then
         local what = (args or ""):match("^[Rr]eset%s*(.*)$")
         if not what then
-            Print("/bartab drops reset forgets every drop count; /bartab drops reset Copper Vein (or a creature's name) just that one.")
+            Safe("drops", ShowDropsWindow)()
         elseif what == "" then
             settings.nodeStats, settings.mobStats, settings.fishStats = nil, nil, nil
             Print("Forgot all drop counts (veins, herbs, creatures and fishing). Node tooltips use the published rates again.")

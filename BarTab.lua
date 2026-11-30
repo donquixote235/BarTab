@@ -1481,6 +1481,209 @@ function AddPoolTooltipLines(tooltip, pool)
     end
 end
 
+-- The drop counts window (/bartab drops) --------------------------------------
+-- Everything BarTab has counted, grouped: veins and herbs, creatures, fishing.
+-- Each source has a Reset (forget it), each item under it too (forget that
+-- item there), and Reset all at the bottom asks first.
+DROPS_ROWS, DROPS_WIDTH = 22, 470
+
+local function DropsPercent(hits, count)
+    if count <= 0 then return "" end
+    local value = hits / count * 100
+    return value >= 10 and ("%d%%"):format(math.floor(value + 0.5)) or (("%.1f%%"):format(value):gsub("%.0%%", "%%"))
+end
+
+local function SortedNames(list, size)
+    local names = {}
+    for name in pairs(list or {}) do names[#names + 1] = name end
+    table.sort(names, function(a, b)
+        local sa, sb = size(list[a]), size(list[b])
+        if sa ~= sb then return sa > sb end
+        return a < b
+    end)
+    return names
+end
+
+-- The window's lines: { header = true/false, text, reset = function }.
+function DropCountLines()
+    local lines = {}
+    local function Items(items, count, word, forget)
+        local names = SortedNames(items, function(got) return got.qty end)
+        for _, item in ipairs(names) do
+            local got = items[item]
+            lines[#lines + 1] = { text = ("%s: %d, in %d of %d %s (%s)"):format(item, got.qty, got.hits, count, word,
+                DropsPercent(got.hits, count)), reset = function() forget(item) end }
+        end
+    end
+    local function Group(title)
+        lines[#lines + 1] = { group = true, text = title }
+    end
+    local nodes = settings.nodeStats or {}
+    if next(nodes) then
+        Group("Veins and herbs")
+        for _, node in ipairs(SortedNames(nodes, function(stats) return stats.gathers end)) do
+            local stats = nodes[node]
+            lines[#lines + 1] = { header = true, text = ("%s: %d gathered"):format(node, stats.gathers),
+                reset = function() nodes[node] = nil end }
+            Items(stats.items, stats.gathers, "gathers", function(item) stats.items[item] = nil end)
+        end
+    end
+    local mobs = settings.mobStats or {}
+    if next(mobs) then
+        Group("Creatures")
+        for _, name in ipairs(SortedNames(mobs, function(stats) return stats.loots + (stats.skins or 0) end)) do
+            local stats = mobs[name]
+            lines[#lines + 1] = { header = true, text = ("%s: %d looted%s"):format(name, stats.loots,
+                (stats.skins or 0) > 0 and (", " .. stats.skins .. " skinned") or ""),
+                reset = function() mobs[name] = nil end }
+            Items(stats.items, stats.loots, "looted", function(item) stats.items[item] = nil end)
+            if stats.skinItems and next(stats.skinItems) then
+                Items(stats.skinItems, stats.skins or 0, "skinned", function(item) stats.skinItems[item] = nil end)
+            end
+        end
+    end
+    local fish = settings.fishStats or {}
+    if next(fish) then
+        Group("Fishing")
+        for _, key in ipairs(SortedNames(fish, function(stats) return stats.catches end)) do
+            local stats = fish[key]
+            local kind, name = key:match("^(%a+):(.*)$")
+            local label = kind == "zone" and ("Fishing in " .. name) or kind == "sub" and ("Fishing at " .. name) or name
+            lines[#lines + 1] = { header = true, text = ("%s: %d %s"):format(label, stats.catches,
+                stats.catches == 1 and "catch" or "catches"), reset = function() fish[key] = nil end }
+            Items(stats.items, stats.catches, "catches", function(item) stats.items[item] = nil end)
+        end
+    end
+    return lines
+end
+
+local function DropsRow(frame, index)
+    local row = frame.rows[index]
+    if row then return row end
+    row = CreateFrame("Frame", nil, frame)
+    row:SetSize(DROPS_WIDTH - 40, 18)
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text:SetPoint("LEFT", 0, 0)
+    row.text:SetJustifyH("LEFT")
+    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+    row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    row.button:SetSize(56, 18)
+    row.button:SetPoint("RIGHT", 0, 0)
+    row.button:SetText("Reset")
+    row.text:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
+    frame.rows[index] = row
+    return row
+end
+
+function ShowDropsWindow()
+    local frame = dropsFrame
+    if not frame then
+        local ok
+        ok, frame = pcall(CreateFrame, "Frame", "BarTabDropsFrame", UIParent, "BasicFrameTemplateWithInset")
+        if not ok then
+            frame = CreateFrame("Frame", "BarTabDropsFrame", UIParent, "BackdropTemplate")
+            frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
+                edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+            local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+            close:SetPoint("TOPRIGHT", -4, -4)
+        end
+        frame:SetFrameStrata("DIALOG")
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        frame:SetClampedToScreen(true)
+        tinsert(UISpecialFrames, "BarTabDropsFrame")
+        frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        frame.title:SetPoint("TOP", 0, -6)
+        frame.title:SetText("BarTab: drop counts")
+        frame.intro = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        frame.intro:SetPoint("TOPLEFT", 18, -32)
+        frame.intro:SetWidth(DROPS_WIDTH - 36)
+        frame.intro:SetJustifyH("LEFT")
+        frame.rows = {}
+        frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        frame.resetAll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.resetAll:SetSize(90, 20)
+        frame.resetAll:SetText("Reset all")
+        frame.resetAll:SetScript("OnClick", function()
+            if StaticPopupDialogs and StaticPopup_Show then
+                StaticPopupDialogs.BARTAB_DROPS_RESET = StaticPopupDialogs.BARTAB_DROPS_RESET or {
+                    text = "Forget every drop count (veins, herbs, creatures and fishing)?",
+                    button1 = "Forget them",
+                    button2 = CANCEL or "Cancel",
+                    OnAccept = function()
+                        settings.nodeStats, settings.mobStats, settings.fishStats = nil, nil, nil
+                        Print("Forgot all drop counts.")
+                        if dropsFrame and dropsFrame:IsShown() then Safe("drops", DrawDropsWindow)() end
+                    end,
+                    timeout = 0, whileDead = true, hideOnEscape = true,
+                }
+                StaticPopup_Show("BARTAB_DROPS_RESET")
+            end
+        end)
+        frame:EnableMouseWheel(true)
+        frame:SetScript("OnMouseWheel", function(self, delta)
+            self.offset = (self.offset or 0) - delta * 3
+            Safe("drops", DrawDropsWindow)()
+        end)
+        frame:SetPoint("CENTER")
+        dropsFrame = frame
+    end
+    frame.offset = 0
+    DrawDropsWindow()
+    frame:Show()
+end
+
+function DrawDropsWindow()
+    local frame = dropsFrame
+    if not frame then return end
+    local lines = DropCountLines()
+    frame.intro:SetText(#lines > 0 and "What your gathering, looting and fishing have given you, across your characters:"
+        or "Nothing counted yet: gather, loot or fish, and it shows up here.")
+    local most = math.max(0, #lines - DROPS_ROWS)
+    frame.offset = math.max(0, math.min(frame.offset or 0, most))
+    local shown = math.min(#lines, DROPS_ROWS)
+    for index = 1, shown do
+        local line, row = lines[index + frame.offset], DropsRow(frame, index)
+        row:ClearAllPoints()
+        local indent = line.group and 16 or line.header and 24 or 36
+        row:SetPoint("TOPLEFT", indent, -50 - (index - 1) * 19)
+        row:SetWidth(DROPS_WIDTH - indent - 20)
+        if line.group then
+            row.text:SetText("|cffffd200" .. line.text .. "|r")
+        elseif line.header then
+            row.text:SetText("|cffffffff" .. line.text .. "|r")
+        else
+            row.text:SetText("|cffbbbbbb" .. line.text .. "|r")
+        end
+        if line.reset then
+            row.button:SetScript("OnClick", function()
+                line.reset()
+                Safe("drops", DrawDropsWindow)()
+            end)
+            row.button:Show()
+        else
+            row.button:Hide()
+        end
+        row:Show()
+    end
+    for index = shown + 1, #frame.rows do frame.rows[index]:Hide() end
+    local bottom = -50 - shown * 19
+    local below, above = #lines - frame.offset - shown, frame.offset
+    frame.more:ClearAllPoints()
+    frame.more:SetPoint("TOPLEFT", 22, bottom - 2)
+    frame.more:SetText((below > 0 or above > 0) and ((below > 0 and ("Scroll for " .. below .. " more") or "Scroll up for the rest")
+        .. (above > 0 and below > 0 and (" (" .. above .. " above)") or "")) or "")
+    if #lines > shown then bottom = bottom - 16 end
+    frame.resetAll:ClearAllPoints()
+    frame.resetAll:SetPoint("TOPRIGHT", -20, bottom - 6)
+    frame.resetAll:SetShown(#lines > 0)
+    frame:SetSize(DROPS_WIDTH, -bottom + (#lines > 0 and 40 or 16))
+end
+
 nodeWatcher = CreateFrame("Frame")
 nodeWatcher:RegisterEvent("LOOT_OPENED")
 -- (Not the combat log: this client blocks addons from it, with a warning.)

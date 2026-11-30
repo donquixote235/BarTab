@@ -1023,6 +1023,7 @@ function ShowMinimapMenu(owner)
         { "Profit calculator", Run("profit") },
         { "What to craft next", Run("next") },
         { "Session summary", Run("session") },
+        { "Drop counts", Run("drops") },
     }
     local here = {}
     if mailboxOpen then
