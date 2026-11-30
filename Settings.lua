@@ -526,6 +526,10 @@ function BuildConfigFrame()
         "Selling crafts keeps a full stack of each stackable item (20 bandages, say) and offers only the rest. The same as the checkbox in the sell window.",
         function() return settings.sellKeepStack end,
         function(v) settings.sellKeepStack = v or nil end)
+    y = AddCheck(page, y, "Offer profession tools at vendors",
+        "A vendor selling a tool one of your professions needs (Blacksmith Hammer, Mining Pick, Skinning Knife, Arclight Spanner, a fishing pole) that you don't have offers to buy it. Tools the game says you already have, and multi-tools like the Gnomish Army Knife, count as having one. \"Don't ask again\" in the offer stops it for one tool on one character; this stops all of them.",
+        function() return settings.offerTools ~= false end,
+        function(v) settings.offerTools = (not v) and false or nil end)
 
     y = AddHeading(page, y - 6, "Bank")
     local bankButton = AddButton(page, 24, y, 350, "",

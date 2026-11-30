@@ -2,7 +2,7 @@
 
 ## 1.60.1.25
 
-- At a vendor selling a tool one of your professions needs (Blacksmith Hammer, Mining Pick, Skinning Knife, Arclight Spanner, a fishing pole) that you don't have in your bags, bank or hands, BarTab offers to buy it: Buy, Not now (asks again next visit) or Don't ask again (per character). Several tools are offered one after another.
+- At a vendor selling a tool one of your professions needs (Blacksmith Hammer, Mining Pick, Skinning Knife, Arclight Spanner, a fishing pole) that you don't have in your bags, bank or hands, BarTab offers to buy it: Buy, Not now (asks again next visit) or Don't ask again (per character). Several tools are offered one after another. Anything that counts as the tool counts as having it: what the game says your recipes' tool requirements accept, and multi-tools like the Gnomish Army Knife. "Offer profession tools at vendors" (Settings > Shopping) turns the offers off.
 - Fixed: "Alert when you can make the rest" never fired for "Make until I have..." bars (the ones counting what a recipe makes, like Rough Blasting Powder 42 / 56), and they never showed the lighter "could make" stretch. Both now use the crafts your materials allow: "Rough Blasting Powder: you have the materials to make the last 14 (for 56)."
 
 ## 1.60.1.24

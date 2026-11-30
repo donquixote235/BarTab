@@ -4897,6 +4897,49 @@ PROFESSION_TOOLS = {
     { profession = "Fishing", name = "Fishing Pole", fishingPole = true },
 }
 
+-- Multi-tools: each counts as these tools (by name, so any version counts).
+MULTI_TOOLS = {
+    ["Gnomish Army Knife"] = { "Blacksmith Hammer", "Mining Pick", "Skinning Knife", "Arclight Spanner" },
+}
+
+-- What the game says about a tool your recipes need: true (you have it, or
+-- something that counts), false (you don't), nil (no recipe of yours asks).
+function ToolRequirementMet(tool)
+    local mine = settings.producers and settings.producers[CharacterKey()] or {}
+    local answer
+    for _, entry in pairs(mine) do
+        if entry.profession == tool.profession and entry.recipeID then
+            for _, requirement in ipairs(RecipeRequirements(entry.recipeID)) do
+                if requirement.name == tool.name then
+                    if requirement.met then return true end
+                    answer = false
+                end
+            end
+        end
+    end
+    return answer
+end
+
+-- Whether something you own counts as the tool: a multi-tool in your bags,
+-- bank or hands.
+function HasMultiToolFor(tool)
+    local ids = {}
+    for id in pairs(ScanBags().byID) do ids[id] = true end
+    local snapshot = settings.inventory and settings.inventory[CharacterKey()]
+    for id in pairs((snapshot and snapshot.bank) or {}) do ids[id] = true end
+    for slot = 1, 19 do
+        local id = GetInventoryItemID and GetInventoryItemID("player", slot)
+        if id then ids[id] = true end
+    end
+    for id in pairs(ids) do
+        local covers = MULTI_TOOLS[GetItemNameByID(id) or ""]
+        for _, name in ipairs(covers or {}) do
+            if name == tool.name then return true end
+        end
+    end
+    return false
+end
+
 function MyProfessionNames()
     local names = {}
     if not (GetProfessions and GetProfessionInfo) then return names end
@@ -4934,11 +4977,15 @@ function HasTool(tool)
     end
     if CountOwned(tool.id) > 0 then return true end
     if IsEquippedItem and IsEquippedItem(tool.id) then return true end
+    if HasMultiToolFor(tool) then return true end
+    -- The game counts substitutes for what recipes need.
+    if ToolRequirementMet(tool) then return true end
     return false
 end
 
 toolAskedThisVisit = {}
 function OfferProfessionTools()
+    if settings.offerTools == false then return end
     if not (merchantOpen and GetMerchantNumItems and StaticPopupDialogs and StaticPopup_Show) then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local mine = MyProfessionNames()
