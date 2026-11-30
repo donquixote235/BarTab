@@ -583,7 +583,7 @@ SlashCmdList.BARTAB = function(message)
         if not what then
             Safe("drops", ShowDropsWindow)()
         elseif what == "" then
-            settings.nodeStats, settings.mobStats, settings.fishStats = nil, nil, nil
+            ForgetAllDrops()
             Print("Forgot all drop counts (veins, herbs, creatures and fishing). Node tooltips use the published rates again.")
         else
             local found
@@ -593,7 +593,9 @@ SlashCmdList.BARTAB = function(message)
                     local lower = string.lower(what)
                     if string.lower(name) == lower or string.lower(plain) == lower
                         or "fishing in " .. string.lower(plain) == lower or "fishing at " .. string.lower(plain) == lower then
-                        list[name] = nil
+                        for kind in pairs(DROP_KINDS) do
+                            if list == settings[kind] then ForgetDrops(kind, name) end
+                        end
                         found = name:gsub("^zone:", "Fishing in "):gsub("^sub:", "Fishing at "):gsub("^pool:", "")
                     end
                 end

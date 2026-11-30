@@ -1053,6 +1053,108 @@ function AddNodeTooltipLines(tooltip, how)
     end
 end
 
+-- Counting drops: the account-wide total (settings.nodeStats / mobStats /
+-- fishStats, which tooltips use) and, from 1.60.1.23 on, each character's
+-- share (settings.dropsByChar[character].nodeStats ...), for the drop counts
+-- window's character choice. count: "gathers", "loots", "skins" or "catches";
+-- list: "items" or "skinItems".
+DROP_KINDS = {
+    nodeStats = function() return { gathers = 0, items = {} } end,
+    mobStats = function() return { loots = 0, skins = 0, items = {}, skinItems = {} } end,
+    fishStats = function() return { catches = 0, items = {} } end,
+}
+function CharacterDrops(character)
+    settings.dropsByChar = settings.dropsByChar or {}
+    character = character or CharacterKey()
+    settings.dropsByChar[character] = settings.dropsByChar[character] or {}
+    return settings.dropsByChar[character]
+end
+
+function AddDropCount(kind, key, count, list, items)
+    local total
+    for index, root in ipairs({ settings, CharacterDrops() }) do
+        root[kind] = root[kind] or {}
+        local stats = root[kind][key] or DROP_KINDS[kind]()
+        root[kind][key] = stats
+        stats[count] = (stats[count] or 0) + 1
+        stats[list] = stats[list] or {}
+        for item, quantity in pairs(items) do
+            local got = stats[list][item] or { hits = 0, qty = 0 }
+            got.hits, got.qty = got.hits + 1, got.qty + quantity
+            stats[list][item] = got
+        end
+        if index == 1 then total = stats end
+    end
+    return total
+end
+
+-- Forgetting counts. character nil: everywhere (the total and every
+-- character's share). A character: just their share, taken off the total.
+-- item nil: the whole source.
+local function TakeOff(total, part)
+    if not (total and part) then return end
+    for field, value in pairs(part) do
+        if type(value) == "number" and type(total[field]) == "number" then
+            total[field] = math.max(0, total[field] - value)
+        end
+    end
+    for _, list in ipairs({ "items", "skinItems" }) do
+        for item, got in pairs(part[list] or {}) do
+            local mine = total[list] and total[list][item]
+            if mine then
+                mine.hits, mine.qty = mine.hits - got.hits, mine.qty - got.qty
+                if mine.hits <= 0 or mine.qty <= 0 then total[list][item] = nil end
+            end
+        end
+    end
+end
+
+function ForgetDrops(kind, key, list, item, character)
+    local totals = settings[kind] or {}
+    if not character then
+        local roots = { settings }
+        for _, root in pairs(settings.dropsByChar or {}) do roots[#roots + 1] = root end
+        for _, root in ipairs(roots) do
+            local stats = root[kind] and root[kind][key]
+            if stats then
+                if item then
+                    if stats[list] then stats[list][item] = nil end
+                else
+                    root[kind][key] = nil
+                end
+            end
+        end
+        return
+    end
+    local mine = CharacterDrops(character)[kind]
+    local stats = mine and mine[key]
+    if not stats then return end
+    if item then
+        local got = stats[list] and stats[list][item]
+        if got then
+            TakeOff(totals[key], { [list] = { [item] = got } })
+            stats[list][item] = nil
+        end
+    else
+        TakeOff(totals[key], stats)
+        if totals[key] and next(totals[key].items or {}) == nil and next(totals[key].skinItems or {}) == nil
+            and (totals[key].gathers or totals[key].loots or totals[key].catches or 0) <= 0 then
+            totals[key] = nil
+        end
+        mine[key] = nil
+    end
+end
+
+function ForgetAllDrops(character)
+    if not character then
+        settings.nodeStats, settings.mobStats, settings.fishStats, settings.dropsByChar = nil, nil, nil, nil
+        return
+    end
+    for kind in pairs(DROP_KINDS) do
+        for key in pairs(CharacterDrops(character)[kind] or {}) do ForgetDrops(kind, key, nil, nil, character) end
+    end
+end
+
 -- Drop chances: your own, once you've gathered enough of that kind of node
 -- (settings.nodeStats[node] = { gathers, items = { [name] = { hits, qty } } },
 -- across your characters), else the published rate. "(about 1%, about 200
@@ -1128,15 +1230,7 @@ function RecordNodeLoot()
         end
     end
     if not next(items) then return end
-    settings.nodeStats = settings.nodeStats or {}
-    local stats = settings.nodeStats[lastNode] or { gathers = 0, items = {} }
-    settings.nodeStats[lastNode] = stats
-    stats.gathers = stats.gathers + 1
-    for name, quantity in pairs(items) do
-        local got = stats.items[name] or { hits = 0, qty = 0 }
-        got.hits, got.qty = got.hits + 1, got.qty + quantity
-        stats.items[name] = got
-    end
+    local stats = AddDropCount("nodeStats", lastNode, "gathers", "items", items)
     if CraftLog then CraftLog("node loot: " .. lastNode .. " #" .. stats.gathers) end
     -- One gather per hover or cast (a vein mined again counts again).
     lastNode = nil
@@ -1204,19 +1298,10 @@ function RecordCreatureLoot()
         local name = CreatureNameFor(guid)
         if name and not seen[guid] then
             seen[guid] = true
-            settings.mobStats = settings.mobStats or {}
-            local stats = settings.mobStats[name] or { loots = 0, skins = 0, items = {}, skinItems = {} }
-            settings.mobStats[name] = stats
-            local list
             if skinning then
-                stats.skins, list = (stats.skins or 0) + 1, stats.skinItems
+                AddDropCount("mobStats", name, "skins", "skinItems", items)
             else
-                stats.loots, list = stats.loots + 1, stats.items
-            end
-            for item, quantity in pairs(items) do
-                local got = list[item] or { hits = 0, qty = 0 }
-                got.hits, got.qty = got.hits + 1, got.qty + quantity
-                list[item] = got
+                AddDropCount("mobStats", name, "loots", "items", items)
             end
         end
     end
@@ -1443,17 +1528,7 @@ function RecordFishingLoot()
     end
     local now = GetTime and GetTime() or 0
     if fishCastPool and now - lastFishCast < 40 then keys[#keys + 1] = "pool:" .. fishCastPool end
-    settings.fishStats = settings.fishStats or {}
-    for _, key in ipairs(keys) do
-        local stats = settings.fishStats[key] or { catches = 0, items = {} }
-        settings.fishStats[key] = stats
-        stats.catches = stats.catches + 1
-        for name, quantity in pairs(items) do
-            local got = stats.items[name] or { hits = 0, qty = 0 }
-            got.hits, got.qty = got.hits + 1, got.qty + quantity
-            stats.items[name] = got
-        end
-    end
+    for _, key in ipairs(keys) do AddDropCount("fishStats", key, "catches", "items", items) end
 end
 
 -- "(4 from 11 catches)", "(60% of your 25 catches, about 3 more)".
@@ -1504,57 +1579,91 @@ local function SortedNames(list, size)
     return names
 end
 
--- The window's lines: { header = true/false, text, reset = function }.
-function DropCountLines()
+-- The window's lines: { group / header / item, text, reset = function }.
+-- category: nil (all), "nodeStats", "mobStats" or "fishStats". filter: text
+-- a source or item name must contain. character: nil for all characters.
+DROP_CATEGORIES = {
+    { key = nil, name = "All" },
+    { key = "nodeStats", name = "Veins and herbs" },
+    { key = "mobStats", name = "Creatures" },
+    { key = "fishStats", name = "Fishing" },
+}
+function DropCountLines(category, filter, character)
+    local root = character and CharacterDrops(character) or settings
+    filter = filter and filter ~= "" and string.lower(filter) or nil
     local lines = {}
-    local function Items(items, count, word, forget)
-        local names = SortedNames(items, function(got) return got.qty end)
-        for _, item in ipairs(names) do
-            local got = items[item]
-            lines[#lines + 1] = { text = ("%s: %d, in %d of %d %s (%s)"):format(item, got.qty, got.hits, count, word,
-                DropsPercent(got.hits, count)), reset = function() forget(item) end }
-        end
-    end
-    local function Group(title)
-        lines[#lines + 1] = { group = true, text = title }
-    end
-    local nodes = settings.nodeStats or {}
-    if next(nodes) then
-        Group("Veins and herbs")
-        for _, node in ipairs(SortedNames(nodes, function(stats) return stats.gathers end)) do
-            local stats = nodes[node]
-            lines[#lines + 1] = { header = true, text = ("%s: %d gathered"):format(node, stats.gathers),
-                reset = function() nodes[node] = nil end }
-            Items(stats.items, stats.gathers, "gathers", function(item) stats.items[item] = nil end)
-        end
-    end
-    local mobs = settings.mobStats or {}
-    if next(mobs) then
-        Group("Creatures")
-        for _, name in ipairs(SortedNames(mobs, function(stats) return stats.loots + (stats.skins or 0) end)) do
-            local stats = mobs[name]
-            lines[#lines + 1] = { header = true, text = ("%s: %d looted%s"):format(name, stats.loots,
-                (stats.skins or 0) > 0 and (", " .. stats.skins .. " skinned") or ""),
-                reset = function() mobs[name] = nil end }
-            Items(stats.items, stats.loots, "looted", function(item) stats.items[item] = nil end)
-            if stats.skinItems and next(stats.skinItems) then
-                Items(stats.skinItems, stats.skins or 0, "skinned", function(item) stats.skinItems[item] = nil end)
+    local function Matches(text) return not filter or string.lower(text):find(filter, 1, true) ~= nil end
+    local function Items(kind, key, stats, list, count, word, sourceMatches)
+        local items = stats[list] or {}
+        for _, item in ipairs(SortedNames(items, function(got) return got.qty end)) do
+            if sourceMatches or Matches(item) then
+                local got = items[item]
+                lines[#lines + 1] = { text = ("%s: %d, in %d of %d %s (%s)"):format(item, got.qty, got.hits, count, word,
+                    DropsPercent(got.hits, count)), reset = function() ForgetDrops(kind, key, list, item, character) end }
             end
         end
     end
-    local fish = settings.fishStats or {}
-    if next(fish) then
-        Group("Fishing")
-        for _, key in ipairs(SortedNames(fish, function(stats) return stats.catches end)) do
-            local stats = fish[key]
-            local kind, name = key:match("^(%a+):(.*)$")
-            local label = kind == "zone" and ("Fishing in " .. name) or kind == "sub" and ("Fishing at " .. name) or name
-            lines[#lines + 1] = { header = true, text = ("%s: %d %s"):format(label, stats.catches,
-                stats.catches == 1 and "catch" or "catches"), reset = function() fish[key] = nil end }
-            Items(stats.items, stats.catches, "catches", function(item) stats.items[item] = nil end)
+    -- Whether a source has anything to show for the filter.
+    local function Any(stats, label)
+        if Matches(label) then return true end
+        for _, list in ipairs({ "items", "skinItems" }) do
+            for item in pairs(stats[list] or {}) do if Matches(item) then return true end end
+        end
+        return false
+    end
+    local function Section(kind, title, size, label, body)
+        if category and category ~= kind then return end
+        local list = root[kind] or {}
+        local started = false
+        for _, key in ipairs(SortedNames(list, size)) do
+            local stats = list[key]
+            if Any(stats, label(key)) then
+                if not started then
+                    lines[#lines + 1] = { group = true, text = title }
+                    started = true
+                end
+                body(key, stats, Matches(label(key)))
+            end
         end
     end
+    Section("nodeStats", "Veins and herbs", function(stats) return stats.gathers end, function(key) return key end,
+        function(key, stats, all)
+            lines[#lines + 1] = { header = true, text = ("%s: %d gathered"):format(key, stats.gathers),
+                reset = function() ForgetDrops("nodeStats", key, nil, nil, character) end }
+            Items("nodeStats", key, stats, "items", stats.gathers, "gathers", all)
+        end)
+    Section("mobStats", "Creatures", function(stats) return stats.loots + (stats.skins or 0) end, function(key) return key end,
+        function(key, stats, all)
+            lines[#lines + 1] = { header = true, text = ("%s: %d looted%s"):format(key, stats.loots,
+                (stats.skins or 0) > 0 and (", " .. stats.skins .. " skinned") or ""),
+                reset = function() ForgetDrops("mobStats", key, nil, nil, character) end }
+            Items("mobStats", key, stats, "items", stats.loots, "looted", all)
+            Items("mobStats", key, stats, "skinItems", stats.skins or 0, "skinned", all)
+        end)
+    local function FishLabel(key)
+        local kind, name = key:match("^(%a+):(.*)$")
+        return kind == "zone" and ("Fishing in " .. name) or kind == "sub" and ("Fishing at " .. name) or name
+    end
+    Section("fishStats", "Fishing", function(stats) return stats.catches end, FishLabel,
+        function(key, stats, all)
+            lines[#lines + 1] = { header = true, text = ("%s: %d %s"):format(FishLabel(key), stats.catches,
+                stats.catches == 1 and "catch" or "catches"),
+                reset = function() ForgetDrops("fishStats", key, nil, nil, character) end }
+            Items("fishStats", key, stats, "items", stats.catches, "catches", all)
+        end)
     return lines
+end
+
+-- Characters with counts of their own, for the window's character choice.
+function DropCharacters()
+    local list = {}
+    for key, root in pairs(settings.dropsByChar or {}) do
+        for kind in pairs(DROP_KINDS) do
+            if root[kind] and next(root[kind]) then list[#list + 1] = key break end
+        end
+    end
+    table.sort(list)
+    return list
 end
 
 local function DropsRow(frame, index)
@@ -1604,6 +1713,50 @@ function ShowDropsWindow()
         frame.intro:SetWidth(DROPS_WIDTH - 36)
         frame.intro:SetJustifyH("LEFT")
         frame.rows = {}
+        -- Category tabs, a search box and the character choice.
+        frame.tabs = {}
+        local x = 16
+        for index, choice in ipairs(DROP_CATEGORIES) do
+            local tab = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+            local width = choice.key and 108 or 50
+            tab:SetSize(width, 22)
+            tab:SetPoint("TOPLEFT", x, -50)
+            tab:SetText(choice.name)
+            tab:SetScript("OnClick", function()
+                frame.category, frame.offset = choice.key, 0
+                Safe("drops", DrawDropsWindow)()
+            end)
+            frame.tabs[index] = tab
+            x = x + width + 4
+        end
+        frame.searchLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        frame.searchLabel:SetPoint("TOPLEFT", 18, -82)
+        frame.searchLabel:SetText("Search:")
+        frame.search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        frame.search:SetSize(170, 20)
+        frame.search:SetPoint("LEFT", frame.searchLabel, "RIGHT", 10, 0)
+        frame.search:SetAutoFocus(false)
+        frame.search:SetScript("OnTextChanged", function()
+            frame.offset = 0
+            Safe("drops", DrawDropsWindow)()
+        end)
+        frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        frame.who = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.who:SetSize(180, 22)
+        frame.who:SetPoint("TOPRIGHT", -20, -80)
+        frame.who:SetScript("OnClick", function(self)
+            local entries = { { "All characters", function()
+                frame.character, frame.offset = nil, 0
+                Safe("drops", DrawDropsWindow)()
+            end } }
+            for _, key in ipairs(DropCharacters()) do
+                entries[#entries + 1] = { CharacterName(key), function()
+                    frame.character, frame.offset = key, 0
+                    Safe("drops", DrawDropsWindow)()
+                end }
+            end
+            ShowMenu(self, "Counts for", entries)
+        end)
         frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         frame.resetAll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         frame.resetAll:SetSize(90, 20)
@@ -1611,17 +1764,19 @@ function ShowDropsWindow()
         frame.resetAll:SetScript("OnClick", function()
             if StaticPopupDialogs and StaticPopup_Show then
                 StaticPopupDialogs.BARTAB_DROPS_RESET = StaticPopupDialogs.BARTAB_DROPS_RESET or {
-                    text = "Forget every drop count (veins, herbs, creatures and fishing)?",
+                    text = "Forget %s?",
                     button1 = "Forget them",
                     button2 = CANCEL or "Cancel",
-                    OnAccept = function()
-                        settings.nodeStats, settings.mobStats, settings.fishStats = nil, nil, nil
-                        Print("Forgot all drop counts.")
+                    OnAccept = function(_, character)
+                        ForgetAllDrops(character)
+                        Print(character and ("Forgot " .. CharacterName(character) .. "'s drop counts.") or "Forgot all drop counts.")
                         if dropsFrame and dropsFrame:IsShown() then Safe("drops", DrawDropsWindow)() end
                     end,
                     timeout = 0, whileDead = true, hideOnEscape = true,
                 }
-                StaticPopup_Show("BARTAB_DROPS_RESET")
+                local character = frame.character
+                StaticPopup_Show("BARTAB_DROPS_RESET", character and (CharacterName(character) .. "'s drop counts")
+                    or "every drop count, on all your characters", nil, character)
             end
         end)
         frame:EnableMouseWheel(true)
@@ -1633,6 +1788,7 @@ function ShowDropsWindow()
         dropsFrame = frame
     end
     frame.offset = 0
+    if frame.search.SetText then frame.search:SetText("") end
     DrawDropsWindow()
     frame:Show()
 end
@@ -1640,9 +1796,18 @@ end
 function DrawDropsWindow()
     local frame = dropsFrame
     if not frame then return end
-    local lines = DropCountLines()
-    frame.intro:SetText(#lines > 0 and "What your gathering, looting and fishing have given you, across your characters:"
-        or "Nothing counted yet: gather, loot or fish, and it shows up here.")
+    local filter = frame.search and frame.search:GetText() or ""
+    local lines = DropCountLines(frame.category, filter, frame.character)
+    for index, choice in ipairs(DROP_CATEGORIES) do
+        local tab = frame.tabs[index]
+        if tab and tab.SetEnabled then tab:SetEnabled(choice.key ~= frame.category) end
+    end
+    frame.who:SetText(frame.character and CharacterName(frame.character) or "All characters")
+    local whose = frame.character and (CharacterName(frame.character) .. "'s") or "your characters'"
+    local empty = filter ~= "" and "Nothing matches." or frame.character
+        and (CharacterName(frame.character) .. " hasn't counted anything here yet (counts from before 1.60.1.23 are under All characters).")
+        or "Nothing counted yet: gather, loot or fish, and it shows up here."
+    frame.intro:SetText(#lines > 0 and ("What " .. whose .. " gathering, looting and fishing have given:") or empty)
     local most = math.max(0, #lines - DROPS_ROWS)
     frame.offset = math.max(0, math.min(frame.offset or 0, most))
     local shown = math.min(#lines, DROPS_ROWS)
@@ -1650,7 +1815,7 @@ function DrawDropsWindow()
         local line, row = lines[index + frame.offset], DropsRow(frame, index)
         row:ClearAllPoints()
         local indent = line.group and 16 or line.header and 24 or 36
-        row:SetPoint("TOPLEFT", indent, -50 - (index - 1) * 19)
+        row:SetPoint("TOPLEFT", indent, -106 - (index - 1) * 19)
         row:SetWidth(DROPS_WIDTH - indent - 20)
         if line.group then
             row.text:SetText("|cffffd200" .. line.text .. "|r")
@@ -1671,7 +1836,7 @@ function DrawDropsWindow()
         row:Show()
     end
     for index = shown + 1, #frame.rows do frame.rows[index]:Hide() end
-    local bottom = -50 - shown * 19
+    local bottom = -106 - shown * 19
     local below, above = #lines - frame.offset - shown, frame.offset
     frame.more:ClearAllPoints()
     frame.more:SetPoint("TOPLEFT", 22, bottom - 2)
@@ -1682,6 +1847,7 @@ function DrawDropsWindow()
     frame.resetAll:SetPoint("TOPRIGHT", -20, bottom - 6)
     frame.resetAll:SetShown(#lines > 0)
     frame:SetSize(DROPS_WIDTH, -bottom + (#lines > 0 and 40 or 16))
+    frame.resetAll:SetText(frame.character and ("Reset " .. CharacterName(frame.character)) or "Reset all")
 end
 
 nodeWatcher = CreateFrame("Frame")
