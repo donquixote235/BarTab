@@ -13,7 +13,10 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.22: drop chances and where to get it") .. "\n\n"
+        text = H("New in 1.60.1.23: drop counts and fishing") .. "\n\n"
+            .. B .. C("/bartab drops") .. " lists everything counted from gathering, looting and fishing, by category, search or character, with Reset buttons.\n"
+            .. B .. "Fishing is counted by zone, subzone and pool, and fish are marked freshwater or saltwater.\n\n"
+            .. H("New in 1.60.1.22: drop chances and where to get it") .. "\n\n"
             .. B .. "Hovering a vein shows the chance of each drop your bars need and about how many more veins it'll take; creatures you've looted show what they dropped for you.\n"
             .. B .. "A bar's tooltip lists where its material comes from, best first. " .. C("/bartab drops reset") .. " forgets the counts.\n\n"
             .. H("New in 1.60.1.21: nodes, sounds and asking your alts") .. "\n\n"
