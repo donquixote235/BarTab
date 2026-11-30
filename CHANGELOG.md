@@ -2,6 +2,7 @@
 
 ## 1.60.1.24
 
+- Fixed: Untrack on a recipe bar (one bar per recipe) removed only the recipe's first ingredient, so a recipe with two ingredients took two tries. It now removes the whole recipe; in the ingredient layout, Untrack still removes just the bar you clicked.
 - At a vendor, the "sell what you crafted" window no longer opens when everything on it is something you've chosen to keep (unticked before, or a tool kept by default). It opens again as soon as there's something new to sell; `/bartab sell` always opens it, to change your mind.
 
 ## 1.60.1.23

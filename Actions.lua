@@ -361,7 +361,9 @@ function RecipeFocusMenuEntry(recipeID, recipeName)
     return { "Focus on", choices = choices }
 end
 
-ShowItemMenu = function(owner, itemKey)
+-- fromRecipeBar: opened from a recipe bar (one bar for the whole recipe), so
+-- Untrack means the whole recipe, not just the first ingredient's bar.
+ShowItemMenu = function(owner, itemKey, fromRecipeBar)
     local item = itemKey and trackedItems[itemKey]
     if not item then return end
     GameTooltip:Hide()
@@ -369,7 +371,7 @@ ShowItemMenu = function(owner, itemKey)
     -- A recipe bar: the menu of the recipe's own bars.
     if item.recBar then
         local real = item.recipes and item.recipes[1]
-        if real and trackedItems[real] then ShowItemMenu(owner, real) end
+        if real and trackedItems[real] then ShowItemMenu(owner, real, true) end
         return
     end
     -- A material bar: its recipes, and switching the display back.
@@ -593,7 +595,15 @@ ShowItemMenu = function(owner, itemKey)
         entries[#entries + 1] = { "Move to Inactive", function() SetItemActive(itemKey, false) end }
     end
     if #more > 0 then entries[#entries + 1] = { "More", submenu = more } end
-    entries[#entries + 1] = { "Untrack", function() UntrackItem(itemKey) end }
+    if fromRecipeBar and item.recipeID then
+        entries[#entries + 1] = { "Untrack", function()
+            local name = GetRecipeName(item.recipeID) or DisplayName(item)
+            UntrackRecipe(item.recipeID)
+            Print("Stopped tracking " .. name .. ".")
+        end }
+    else
+        entries[#entries + 1] = { "Untrack", function() UntrackItem(itemKey) end }
+    end
 
     ShowMenu(owner, DisplayName(item), entries)
 end
