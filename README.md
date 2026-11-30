@@ -176,6 +176,7 @@ Options > AddOns > BarTab. Six tabs:
 | **Recipes** | Recipe list check marks, training reminders, "Track Recipe" in BarTab, import favorite recipes, track when you favorite, appearance recipes (which ingredients, Inactive, which colors) |
 | **Items** | Fill-up item auto-tracking, stack combining |
 | **Display** | Bar height, text size, color sets (color-blind friendly, classic, high contrast), recipe difficulty marking, item tooltip lines, BarTab's own window (when to show it, width, lock, position) |
+| **Features** | Every optional feature in one list with an on/off switch: the border, station and vendor tags, held-material stripes, tooltip lines, "Drops from:", drop counting, alerts, tool offers, the auction house tab, login notes, the minimap button |
 
 ## Notes and limits
 

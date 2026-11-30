@@ -453,7 +453,7 @@ function UpdateSegments(bar, item, count, craftable)
             local to = math.min(range, from + heldUnits)
             -- Its own color: blue if the recipe could craft with them, orange if not.
             local could = (GetCraftableCount(item.forRecipe) or 0) >= 1
-            if to > from then
+            if to > from and settings.heldStripes ~= false then
                 ShowHatch(bar, from / range * width, to / range * width, could and READY_FILL or BLOCKED_FILL)
             end
         end
@@ -1000,7 +1000,9 @@ function RefreshBar(bar, item, includeName)
     -- it's missing, or a glow when it can be made right here.
     local okState, state = pcall(CraftState, item)
     if not okState then state = nil end
-    if state and state.vendorOnly then
+    if settings.requirementTags == false then
+        SetRequirementTag(bar, nil)
+    elseif state and state.vendorOnly then
         local names = {}
         for _, entry in ipairs(state.vendor) do names[#names + 1] = entry.name end
         SetRequirementTag(bar, names, true)

@@ -74,10 +74,10 @@ function AddHeading(parent, y, text)
     return y - 22
 end
 
-function AddCheck(parent, y, label, tooltip, get, set)
+function AddCheck(parent, y, label, tooltip, get, set, x)
     local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     check:SetSize(24, 24)
-    check:SetPoint("TOPLEFT", 20, y)
+    check:SetPoint("TOPLEFT", x or 20, y)
     if type(check.Text) == "table" then check.Text:SetText("") end
     local text = check:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetPoint("LEFT", check, "RIGHT", 4, 0)
@@ -185,6 +185,7 @@ function BuildConfigFrame()
         { key = "characters", name = "Characters" },
         { key = "recipes", name = "Recipes" },
         { key = "display", name = "Display" },
+        { key = "features", name = "Features" },
     }
     local pages, tabButtons = {}, {}
     local function ShowTab(key)
@@ -198,8 +199,8 @@ function BuildConfigFrame()
     end
     for index, tab in ipairs(TABS) do
         local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        button:SetSize(80, 22)
-        button:SetPoint("TOPLEFT", 16 + (index - 1) * 84, -30)
+        button:SetSize(70, 22)
+        button:SetPoint("TOPLEFT", 16 + (index - 1) * 74, -30)
         button:SetText(tab.name)
         button.key = tab.key
         button:SetScript("OnClick", function() ShowTab(tab.key) end)
@@ -217,6 +218,84 @@ function BuildConfigFrame()
     divider:SetPoint("TOPRIGHT", -16, -56)
 
     local page, y
+
+    -- Features -----------------------------------------------------------
+    -- Whole features on or off, in one place: the same switches as on the
+    -- other tabs, plus some only here. Two columns.
+    do
+        local fpage = pages.features
+        local intro = fpage:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        intro:SetPoint("TOPLEFT", 20, -8)
+        intro:SetWidth(580)
+        intro:SetJustifyH("LEFT")
+        intro:SetText("Turn whole features on or off. A feature you turn off disappears: no lines, no tags, no counting in the background. Hover one for what it does.")
+        local function Heading(x, yy, text)
+            local label = fpage:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            label:SetPoint("TOPLEFT", x, yy)
+            label:SetText(text)
+            return yy - 22
+        end
+        local function Flag(key, default)
+            return function() if default == false then return settings[key] and true or false end return settings[key] ~= false end,
+                function(v) if v then settings[key] = nil else settings[key] = false end; UpdateBars() end
+        end
+        local L, R = 16, 316
+        local yl, yr = -40, -40
+        yl = Heading(L, yl, "Bars")
+        local g, st = Flag("readyGlow")
+        yl = AddCheck(fpage, yl, "Glowing border when craftable here", "A gold border on a bar when a click would craft it where you stand.", g, st, L + 4)
+        g, st = Flag("requirementTags")
+        yl = AddCheck(fpage, yl, "Station and vendor tags", "The red tag naming a missing anvil, forge or tool, and the gray tag naming vendor items a bar still needs.", g, st, L + 4)
+        g, st = Flag("heldStripes")
+        yl = AddCheck(fpage, yl, "Stripes for held materials", "On a recipe bar, the part a higher-priority recipe is holding shows darker with stripes.", g, st, L + 4)
+        yl = Heading(L, yl - 6, "Tooltips")
+        g, st = Flag("itemTooltips")
+        yl = AddCheck(fpage, yl, "BarTab lines on item tooltips", "\"BarTab: 4/5 for Hillman's Cloak\" on items you track, anywhere.", g, st, L + 4)
+        yl = AddCheck(fpage, yl, "Vein, herb and creature lines", "Hovering an ore vein, herb, fishing pool or creature: what your bars need of what it drops, with the chances.",
+            function() return NodeTooltipsOn() end,
+            function(v) settings.nodeTooltips = v and true or false end, L + 4)
+        g, st = Flag("dropSources")
+        yl = AddCheck(fpage, yl, "\"Drops from:\" on bar tooltips", "A bar's tooltip lists where its material comes from: veins, herbs, creatures and fishing spots.", g, st, L + 4)
+        g, st = Flag("storageCounts")
+        yl = AddCheck(fpage, yl, "Bank and alt counts in tooltips", "How many you have in your bank and on your other characters.", g, st, L + 4)
+        yl = Heading(L, yl - 6, "Gathering")
+        g, st = Flag("dropCounting")
+        yl = AddCheck(fpage, yl, "Count drops", "Count what veins, herbs, creatures and fishing give you (the drop counts window, chances on tooltips). Off: nothing is counted; what's counted already stays.", g, st, L + 4)
+
+        yr = Heading(R, yr, "Alerts and sounds")
+        g, st = Flag("goalAlerts")
+        yr = AddCheck(fpage, yr, "Alert when a bar reaches its goal", "A sound and a message when a bar fills.", g, st, R + 4)
+        g, st = Flag("makeableAlerts")
+        yr = AddCheck(fpage, yr, "Alert when you can make the rest", "A sound and a message when your bags hold enough to make the rest of a bar.", g, st, R + 4)
+        yr = AddCheck(fpage, yr, "Sound at a station you can craft at", "A short sound when you reach an anvil, forge or fire and a bar becomes ready there.",
+            function() return settings.stationSound end, function(v) settings.stationSound = v or nil end, R + 4)
+        g, st = Flag("bagSpaceWarn")
+        yr = AddCheck(fpage, yr, "Bag space warnings", "A warning when your bags are nearly full, and when they're full.", g, st, R + 4)
+        g, st = Flag("trainingReminders")
+        yr = AddCheck(fpage, yr, "Training reminders", "When a profession needs its next rank, and when a trainer's recipes come within reach.", g, st, R + 4)
+        yr = Heading(R, yr - 6, "Shopping and other")
+        g, st = Flag("offerTools")
+        yr = AddCheck(fpage, yr, "Offer profession tools at vendors", "A vendor selling a tool you need and don't have offers to buy it.", g, st, R + 4)
+        yr = AddCheck(fpage, yr, "BarTab tab at the auction house", "A tab beside the auction house listing what your bars are short of.",
+            function() return settings.auctionList ~= false end,
+            function(v)
+                settings.auctionList = v
+                if not v and auctionTab then
+                    if auctionPanel and auctionPanel:IsShown() then SetAuctionPanelOpen(false) end
+                    auctionTab:Hide()
+                end
+            end, R + 4)
+        g, st = Flag("sessionAtLogin")
+        yr = AddCheck(fpage, yr, "Session summary at login", "At login, a line summing up your last session.", g, st, R + 4)
+        g, st = Flag("requestNotices")
+        yr = AddCheck(fpage, yr, "Login notes about requests", "At login, what crafts and asks are waiting on you and your other characters.", g, st, R + 4)
+        yr = AddCheck(fpage, yr, "Mark tracked recipes", "A mark on tracked recipes in the profession window's list.",
+            function() return settings.recipeListMarks ~= false end,
+            function(v) settings.recipeListMarks = v; RefreshRecipeListMarks() end, R + 4)
+        yr = AddCheck(fpage, yr, "Minimap button", "BarTab's button on the minimap.",
+            function() return settings.minimapButton ~= false end,
+            function(v) settings.minimapButton = v; UpdateMinimapButton() end, R + 4)
+    end
 
     -- General ------------------------------------------------------------
     page, y = pages.general, -4
@@ -264,7 +343,7 @@ function BuildConfigFrame()
     y = AddCheck(page, y, "Sum up the last session at login",
         "At login, a few lines in chat on your last session on this character: crafts, skill gained, materials gathered, gold spent. /bartab session shows the current one.",
         function() return settings.sessionAtLogin ~= false end,
-        function(v) settings.sessionAtLogin = (not v) and false or nil end)
+        function(v) if v then settings.sessionAtLogin = nil else settings.sessionAtLogin = false end end)
 
 
     y = AddHeading(page, y - 6, "Data")
@@ -402,7 +481,7 @@ function BuildConfigFrame()
         "A gently glowing gold border around a bar when a click would craft it where you stand: you have the materials (or can make them first, like smelting the bars for a belt) and you're by the station it needs (an anvil, a forge). A bar missing a station or tool names it in red on its right end either way.",
         function() return settings.readyGlow ~= false end,
         function(v)
-            settings.readyGlow = (not v) and false or nil
+            if v then settings.readyGlow = nil else settings.readyGlow = false end
             UpdateBars()
         end)
     y = AddCheck(page, y, "Sound when I reach a station I can craft at",
@@ -529,7 +608,7 @@ function BuildConfigFrame()
     y = AddCheck(page, y, "Offer profession tools at vendors",
         "A vendor selling a tool one of your professions needs (Blacksmith Hammer, Mining Pick, Skinning Knife, Arclight Spanner, a fishing pole) that you don't have offers to buy it. Tools the game says you already have, and multi-tools like the Gnomish Army Knife, count as having one. \"Don't ask again\" in the offer stops it for one tool on one character; this stops all of them.",
         function() return settings.offerTools ~= false end,
-        function(v) settings.offerTools = (not v) and false or nil end)
+        function(v) if v then settings.offerTools = nil else settings.offerTools = false end end)
 
     y = AddHeading(page, y - 6, "Bank")
     local bankButton = AddButton(page, 24, y, 350, "",

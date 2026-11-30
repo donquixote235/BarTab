@@ -1009,10 +1009,18 @@ function NodeDrops(name)
     return nil
 end
 
+-- Vein, herb, pool and creature tooltip lines (settings.nodeTooltips, on the
+-- Features tab). Unset: as the item tooltip setting is.
+function NodeTooltipsOn()
+    if settings.nodeTooltips ~= nil then return settings.nodeTooltips end
+    return settings.itemTooltips ~= false
+end
+
 function AddNodeTooltipLines(tooltip, how)
-    if settings.itemTooltips == false or not tooltip then return end
+    if not tooltip then return end
     if tooltip.bartabNodeDone then return end
     -- Not a unit or an item: a world object.
+    -- (A pool still notes itself for fishing counts with the lines off.)
     if tooltip.GetUnit and tooltip:GetUnit() then return end
     if tooltip.GetItem and tooltip:GetItem() then return end
     local first = tooltip.GetName and tooltip:GetName() and _G[tooltip:GetName() .. "TextLeft1"]
@@ -1040,6 +1048,7 @@ function AddNodeTooltipLines(tooltip, how)
     if not drops then return end
     tooltip.bartabNodeDone = true
     NoteNodeSeen(nodeName)
+    if not NodeTooltipsOn() then return end
     local before = tooltip.NumLines and tooltip:NumLines() or 0
     for _, drop in ipairs(drops) do
         AddItemTooltipLines(tooltip, drop, nil, true, function(item, short)
@@ -1212,7 +1221,7 @@ function NoteNodeSeen(name)
 end
 
 function RecordNodeLoot()
-    if not lastNode or not GetNumLootItems then return end
+    if not lastNode or not GetNumLootItems or settings.dropCounting == false then return end
     if IsFishingLoot and IsFishingLoot() then return end
     local now = GetTime and GetTime() or 0
     if now - lastNodeTime > 30 then return end
@@ -1288,6 +1297,7 @@ function CreatureNameFor(guid)
 end
 
 function RecordCreatureLoot()
+    if settings.dropCounting == false then return end
     if not (GetNumLootItems and GetLootSourceInfo) then return end
     local skinning = GetTime and (GetTime() - lastSkinCast) < 6
     local byCorpse = {}
@@ -1351,7 +1361,7 @@ function CreatureChanceText(stats, item, short, skinned)
 end
 
 function AddCreatureTooltipLines(tooltip)
-    if settings.itemTooltips == false or not tooltip or tooltip.bartabMobDone then return end
+    if not NodeTooltipsOn() or not tooltip or tooltip.bartabMobDone then return end
     if not (tooltip.GetUnit and settings.mobStats) then return end
     local _, unit = tooltip:GetUnit()
     unit = Readable(unit)
@@ -1445,6 +1455,7 @@ end
 
 -- Bar tooltips: "Drops from:" and the best few sources.
 function AddSourceLines(item, most)
+    if settings.dropSources == false then return end
     local list = DropSources(item)
     if #list == 0 then return end
     most = most or 3
@@ -1461,6 +1472,7 @@ end
 
 -- A recipe bar: one line per material still short, its best two sources.
 function AddShortSourceLines(rows)
+    if settings.dropSources == false then return end
     for _, row in ipairs(rows) do
         if not row.vendor and row.count < row.goal then
             local list = DropSources(row.name)
@@ -1516,6 +1528,7 @@ function IsFishPool(name)
 end
 
 function RecordFishingLoot()
+    if settings.dropCounting == false then return end
     if not (IsFishingLoot and IsFishingLoot()) or not GetNumLootItems then return end
     local items = {}
     for slot = 1, GetNumLootItems() do
@@ -1561,6 +1574,7 @@ end
 -- Hovering a pool: what it has given you that your bars need.
 function AddPoolTooltipLines(tooltip, pool)
     lastPool, lastPoolTime = pool, GetTime and GetTime() or 0
+    if not NodeTooltipsOn() then return end
     local stats = settings.fishStats and settings.fishStats["pool:" .. pool]
     if not stats then return end
     for item in pairs(stats.items) do

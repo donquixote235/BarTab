@@ -9424,6 +9424,7 @@ function PruneMyRequests()
 end
 
 function RequestNotice()
+    if settings.requestNotices == false then return end
     local parts = {}
     for _, request in pairs(RequestsFor(CharacterKey())) do
         parts[#parts + 1] = request.count .. " " .. request.name .. " for " .. CharacterName(request.to)
@@ -10319,6 +10320,7 @@ end
 -- At login, who else has crafts or asks waiting on them, so you know who to
 -- log in on next: "Ein Hornbreaker (2 craft requests), Coquette (1 ask)".
 function OthersRequestNotice()
+    if settings.requestNotices == false then return end
     local parts = {}
     for _, key in ipairs(OtherCharacters()) do
         local counts = RequestCountText(key)
@@ -10330,6 +10332,7 @@ function OthersRequestNotice()
 end
 
 function CraftRequestNotice()
+    if settings.requestNotices == false then return end
     local parts = {}
     for _, request in pairs(CraftRequestsFor(CharacterKey())) do
         local left = math.max(0, request.count - (request.sent or 0))

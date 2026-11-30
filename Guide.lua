@@ -206,7 +206,8 @@ GUIDE_PAGES = {
             .. B .. H("Shopping") .. ": vendors, the bank, the mailbox, the auction house tab.\n"
             .. B .. H("Recipes") .. ": recipe list check marks, training reminders, Track Recipe in BarTab, favorites, appearances.\n"
             .. B .. H("Items") .. ": fill-up item tracking, stack combining.\n"
-            .. B .. H("Display") .. ": bar size and text, color sets (color-blind friendly), recipe difficulty marks, tooltip lines, BarTab's own window.",
+            .. B .. H("Display") .. ": bar size and text, color sets (color-blind friendly), recipe difficulty marks, tooltip lines, BarTab's own window.\n"
+            .. B .. H("Features") .. ": every optional feature in one list, each with an on/off switch (the border, tags, stripes, tooltip lines, drop counting, alerts, tool offers, login notes and more).",
     },
     {
         title = "Commands",
