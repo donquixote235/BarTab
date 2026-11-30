@@ -1561,6 +1561,7 @@ end
 -- Each source has a Reset (forget it), each item under it too (forget that
 -- item there), and Reset all at the bottom asks first.
 DROPS_ROWS, DROPS_WIDTH = 22, 470
+DROPS_HEIGHT = 106 + DROPS_ROWS * 19 + 46
 
 local function DropsPercent(hits, count)
     if count <= 0 then return "" end
@@ -1836,17 +1837,17 @@ function DrawDropsWindow()
         row:Show()
     end
     for index = shown + 1, #frame.rows do frame.rows[index]:Hide() end
-    local bottom = -106 - shown * 19
+    -- One size, whatever the list: room for DROPS_ROWS lines, the scroll hint
+    -- and Reset all at the bottom.
     local below, above = #lines - frame.offset - shown, frame.offset
     frame.more:ClearAllPoints()
-    frame.more:SetPoint("TOPLEFT", 22, bottom - 2)
+    frame.more:SetPoint("BOTTOMLEFT", 22, 18)
     frame.more:SetText((below > 0 or above > 0) and ((below > 0 and ("Scroll for " .. below .. " more") or "Scroll up for the rest")
         .. (above > 0 and below > 0 and (" (" .. above .. " above)") or "")) or "")
-    if #lines > shown then bottom = bottom - 16 end
     frame.resetAll:ClearAllPoints()
-    frame.resetAll:SetPoint("TOPRIGHT", -20, bottom - 6)
+    frame.resetAll:SetPoint("BOTTOMRIGHT", -20, 14)
     frame.resetAll:SetShown(#lines > 0)
-    frame:SetSize(DROPS_WIDTH, -bottom + (#lines > 0 and 40 or 16))
+    frame:SetSize(DROPS_WIDTH, DROPS_HEIGHT)
     frame.resetAll:SetText(frame.character and ("Reset " .. CharacterName(frame.character)) or "Reset all")
 end
 
