@@ -191,9 +191,16 @@ function NoteCraftFinished(recipeID)
     end
 end
 
+-- After crafting in a profession BarTab loaded behind the scenes, keep it
+-- loaded this long: a craft asked for right after loading can be ignored
+-- (it's no longer part of your key press or click), and the next press only
+-- works if it finds the profession still loaded.
+SILENT_KEEP = 60
+
 function CraftNow(item, amount)
     CraftLog("CraftRecipe " .. tostring(item.recipeID) .. " x" .. tostring(amount)
-        .. " (craftable " .. tostring(GetCraftableCount(item.recipeID)) .. ", loaded silently: " .. tostring(silent.loaded ~= nil) .. ")")
+        .. " (craftable " .. tostring((GetCraftableCount(item.recipeID))) .. ", loaded silently: " .. tostring(silent.loaded ~= nil) .. ")")
+    if silent.loaded then silent.keepUntil = GetTime() + SILENT_KEEP end
     crafting = { id = item.recipeID, amount = amount, done = 0, last = GetTime() }
     local ok, err = pcall(C_TradeSkillUI.CraftRecipe, item.recipeID, amount)
     if not ok then
@@ -215,7 +222,7 @@ function CraftNow(item, amount)
             chainJob.paused = true
             chainJob.index = chainJob.index - 1
         end
-        Print(("The game didn't start crafting %s; click the bar again (%s is ready now)."):format(
+        Print(("The game didn't start crafting %s; click the bar or press your craft key again (%s is ready now)."):format(
             GetRecipeName(item.recipeID) or DisplayName(item), item.profession or "the profession"))
     end)
     -- Long batches say how long they'll take.
@@ -592,12 +599,12 @@ function CraftTick()
     if ProfessionsOpen() then
         silent.loaded = nil -- the visible window owns it now
     elseif crafting or craftJob or chainJob or IsMouseOverCraftBar() or InCombatLockdown()
-        or CastingNow() or IsRepeatingCraft() then
+        or CastingNow() or IsRepeatingCraft() or GetTime() < (silent.keepUntil or 0) then
         silent.idle = nil
     else
         silent.idle = (silent.idle or 0) + 0.5
         if silent.idle >= 1.5 then
-            silent.loaded, silent.idle = nil, nil
+            silent.loaded, silent.idle, silent.keepUntil = nil, nil, nil
             CraftLog("closing the silently loaded profession (idle)")
             if C_TradeSkillUI.CloseTradeSkill then
                 C_TradeSkillUI.CloseTradeSkill()
