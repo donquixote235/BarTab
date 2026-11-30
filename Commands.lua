@@ -651,7 +651,7 @@ SlashCmdList.BARTAB = function(message)
             .. (settings.autoItems and "on" or "off") .. ". Use /bartab autoitems on or off to change it.")
 
     else
-        Print("Commands (after /bartab or /btab): help, guide, config, track, assign, unassign, untrack, copy, share, import, window, craft, session reset, errors, refresh, undo [list||number], item, autoitems on||off, favorites, trainer, make <count>, profit, next [profession], bank, mail, appearances on||off")
+        Print("Commands (after /bartab or /btab): help, guide, config, track, untrack, craft, restock, ask, request, priority, drops, profit, next [profession], session, bank, mail, sell, undo [list||number], copy, share, import, window, refresh, favorites, appearances on||off, autoitems on||off, item, errors")
         Print("Type /bartab help for a quick guide with examples.")
     end
 end
