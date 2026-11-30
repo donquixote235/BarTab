@@ -127,6 +127,7 @@ end
 function OnTradeSkillShow()
     if not silent.waiting then return end
     silent.loaded = silent.profession
+    silent.loadedAt = GetTime()
     silent.idle = nil
     -- Next frame, so the muted frames don't receive this event after all.
     C_Timer.After(0, Unmute)
@@ -213,23 +214,11 @@ function CraftNow(item, amount)
     -- and asking again outside a click is blocked. No cast after a moment:
     -- say so, and let the next click pick up where this left off.
     local started = crafting
-    -- Just loaded behind the scenes: its recipes may not have been ready for
-    -- the order. Half a second on, no cast yet: ask once more. (If the game
-    -- only takes crafts during a key press or click, this one is ignored too,
-    -- and the next press does it.)
-    if silent.loaded then
-        C_Timer.After(0.5, function()
-            if crafting ~= started or started.cast or CastingNow() then return end
-            CraftLog("no cast after 0.5s; asking again")
-            local okAgain = pcall(C_TradeSkillUI.CraftRecipe, item.recipeID, amount)
-            if not okAgain then CraftLog("asking again failed") end
-            C_Timer.After(0.5, function()
-                CraftLog((started.cast or CastingNow()) and "asking again worked" or "asking again: still no cast")
-            end)
-        end)
-    end
-    -- (Allows for the global cooldown after a craft that just finished.)
-    C_Timer.After(3, function()
+    -- (Allows for the global cooldown after a craft that just finished. Just
+    -- loaded behind the scenes, the game takes no craft until the next key
+    -- press or click, so say so sooner.)
+    local justLoaded = silent.loaded and silent.loadedAt and GetTime() - silent.loadedAt < 1
+    C_Timer.After(justLoaded and 1 or 3, function()
         if crafting ~= started or started.cast or CastingNow() then return end
         CraftLog("no cast; waiting for another click")
         crafting = nil
@@ -237,8 +226,13 @@ function CraftNow(item, amount)
             chainJob.paused = true
             chainJob.index = chainJob.index - 1
         end
-        Print(("The game didn't start crafting %s; click the bar or press your craft key again (%s is ready now)."):format(
-            GetRecipeName(item.recipeID) or DisplayName(item), item.profession or "the profession"))
+        if justLoaded then
+            Print(("%s is loaded now; press your craft key (or click the bar) again to make %s. The game doesn't take a craft in the same press that loads a profession."):format(
+                item.profession or "The profession", GetRecipeName(item.recipeID) or DisplayName(item)))
+        else
+            Print(("The game didn't start crafting %s; click the bar or press your craft key again (%s is ready now)."):format(
+                GetRecipeName(item.recipeID) or DisplayName(item), item.profession or "the profession"))
+        end
     end)
     -- Long batches say how long they'll take.
     local each = CraftSeconds(item.recipeID)

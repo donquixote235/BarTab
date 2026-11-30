@@ -2,7 +2,7 @@
 
 ## 1.60.1.24
 
-- Fixed: the craft key (or a click) sometimes needed several presses when the profession wasn't loaded. The game ignores a craft asked for after loading a profession behind the scenes, so the next press has to find it loaded; BarTab was closing it as idle after a couple of seconds, so every press started over. It now stays loaded for a minute after BarTab crafts in it, so the second press always crafts.
+- Fixed: the craft key (or a click) sometimes needed several presses when the profession wasn't loaded. The game ignores a craft asked for after loading a profession behind the scenes, so the next press has to find it loaded; BarTab was closing it as idle after a couple of seconds, so every press started over. It now stays loaded for a minute after BarTab crafts in it, so the second press always crafts. (The game takes no craft in the same press that loads a profession, so a chain from smelting to Blacksmithing needs one press for that; BarTab now says so within a second: "Blacksmithing is loaded now; press your craft key again to make Copper Chain Belt.")
 - Fixed: Untrack on a recipe bar (one bar per recipe) removed only the recipe's first ingredient, so a recipe with two ingredients took two tries. It now removes the whole recipe; in the ingredient layout, Untrack still removes just the bar you clicked.
 - The sell, mail and put-away windows no longer open by themselves when everything on them is something you've unticked before (or, when selling, a tool kept by default). They open again as soon as there's something new; `/bartab sell`, `/bartab mail` and `/bartab bank put` always open them, to change your mind.
 
