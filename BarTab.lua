@@ -854,15 +854,23 @@ function AddItemTooltipLines(tooltip, itemName, itemID, withName, suffix)
         if item.container then
             target = " for " .. item.container.name
         elseif item.label then
-            target = " for " .. item.label
+            -- With the item named already, "Coarse Stone for Sheela" is
+            -- just "Sheela".
+            local label = item.label
+            local prefix = item.name .. " for "
+            if withName and label:sub(1, #prefix) == prefix then label = label:sub(#prefix + 1) end
+            target = " for " .. label
         else
             target = ""
         end
         local text = ("BarTab: %s%d/%d%s"):format(withName and (item.name .. " ") or "",
             math.min(count, item.goal), item.goal, target)
+        -- The extra (a node's drop chance) goes on a line of its own
+        -- beneath, so the tooltip stays narrow.
+        local extra
         if suffix and not item.inactive then
             local okMore, more = pcall(suffix, item, item.goal - count)
-            if okMore and more then text = text .. " |cff999999" .. more .. "|r" end
+            if okMore and more then extra = "    " .. ((more:gsub("^%((.*)%)$", "%1"))) end
         end
         if item.inactive then
             tooltip:AddLine(text .. " (inactive)", 0.6, 0.6, 0.6)
@@ -871,6 +879,7 @@ function AddItemTooltipLines(tooltip, itemName, itemID, withName, suffix)
         else
             tooltip:AddLine(text, 0.4, 0.8, 1)
         end
+        if extra then tooltip:AddLine(extra, 0.6, 0.6, 0.6) end
     end
     if hint then tooltip:AddLine(hint, 0.4, 0.8, 1) end
     tooltip:Show() -- resize to fit the new lines

@@ -2,6 +2,7 @@
 
 ## 1.60.1.26
 
+- Vein and herb tooltips are narrower: the drop chance is on its own line under each bar, and a bar named for the item no longer repeats it ("Coarse Stone 0/29 for Sheela (Coarse Blasting Powder)" instead of "... for Coarse Stone for Sheela ...").
 - Drop counts (`/bartab drops`): fishing is grouped by zone. Each zone shows its own catches, then its subzones beneath it, with pools under a Pools heading. Click any heading (a zone, subzone, pool, vein, herb or creature) to fold or open it, and tick "Collapse all" to fold everything at once (untick to open it all again).
 
 ## 1.60.1.25
