@@ -1615,18 +1615,34 @@ DROP_CATEGORIES = {
     { key = "mobStats", name = "Creatures" },
     { key = "fishStats", name = "Fishing" },
 }
-function DropCountLines(category, filter, character)
+-- collapsed: the window's folded headers ({ [key] = true }, or ALL = true
+-- with [key] = false for one opened again). Lines carry a level (0 group,
+-- 1 source, 2 subzone or item, 3 a subzone's item) and, on a header, the
+-- key a click folds.
+function DropCountLines(category, filter, character, collapsed)
     local root = character and CharacterDrops(character) or settings
     filter = filter and filter ~= "" and string.lower(filter) or nil
+    collapsed = collapsed or {}
     local lines = {}
     local function Matches(text) return not filter or string.lower(text):find(filter, 1, true) ~= nil end
-    local function Items(kind, key, stats, list, count, word, sourceMatches)
+    local function Folded(key)
+        if collapsed[key] ~= nil then return collapsed[key] end
+        return collapsed.ALL and true or false
+    end
+    local function Header(level, key, text, reset)
+        local folded = Folded(key)
+        lines[#lines + 1] = { header = true, level = level, foldKey = key,
+            text = (folded and "+ " or "- ") .. text, reset = reset }
+        return folded
+    end
+    local function Items(level, kind, key, stats, list, count, word, sourceMatches)
         local items = stats[list] or {}
         for _, item in ipairs(SortedNames(items, function(got) return got.qty end)) do
             if sourceMatches or Matches(item) then
                 local got = items[item]
-                lines[#lines + 1] = { text = ("%s: %d, in %d of %d %s (%s)"):format(item, got.qty, got.hits, count, word,
-                    DropsPercent(got.hits, count)), reset = function() ForgetDrops(kind, key, list, item, character) end }
+                lines[#lines + 1] = { level = level, text = ("%s: %d, in %d of %d %s (%s)"):format(item, got.qty, got.hits,
+                    count, word, DropsPercent(got.hits, count)),
+                    reset = function() ForgetDrops(kind, key, list, item, character) end }
             end
         end
     end
@@ -1638,6 +1654,9 @@ function DropCountLines(category, filter, character)
         end
         return false
     end
+    local function Group(title)
+        lines[#lines + 1] = { group = true, level = 0, text = title }
+    end
     local function Section(kind, title, size, label, body)
         if category and category ~= kind then return end
         local list = root[kind] or {}
@@ -1645,39 +1664,109 @@ function DropCountLines(category, filter, character)
         for _, key in ipairs(SortedNames(list, size)) do
             local stats = list[key]
             if Any(stats, label(key)) then
-                if not started then
-                    lines[#lines + 1] = { group = true, text = title }
-                    started = true
-                end
+                if not started then Group(title) started = true end
                 body(key, stats, Matches(label(key)))
             end
         end
     end
     Section("nodeStats", "Veins and herbs", function(stats) return stats.gathers end, function(key) return key end,
         function(key, stats, all)
-            lines[#lines + 1] = { header = true, text = ("%s: %d gathered"):format(key, stats.gathers),
-                reset = function() ForgetDrops("nodeStats", key, nil, nil, character) end }
-            Items("nodeStats", key, stats, "items", stats.gathers, "gathers", all)
+            if not Header(1, "node:" .. key, ("%s: %d gathered"):format(key, stats.gathers),
+                function() ForgetDrops("nodeStats", key, nil, nil, character) end) then
+                Items(2, "nodeStats", key, stats, "items", stats.gathers, "gathers", all)
+            end
         end)
     Section("mobStats", "Creatures", function(stats) return stats.loots + (stats.skins or 0) end, function(key) return key end,
         function(key, stats, all)
-            lines[#lines + 1] = { header = true, text = ("%s: %d looted%s"):format(key, stats.loots,
+            if not Header(1, "mob:" .. key, ("%s: %d looted%s"):format(key, stats.loots,
                 (stats.skins or 0) > 0 and (", " .. stats.skins .. " skinned") or ""),
-                reset = function() ForgetDrops("mobStats", key, nil, nil, character) end }
-            Items("mobStats", key, stats, "items", stats.loots, "looted", all)
-            Items("mobStats", key, stats, "skinItems", stats.skins or 0, "skinned", all)
+                function() ForgetDrops("mobStats", key, nil, nil, character) end) then
+                Items(2, "mobStats", key, stats, "items", stats.loots, "looted", all)
+                Items(2, "mobStats", key, stats, "skinItems", stats.skins or 0, "skinned", all)
+            end
         end)
-    local function FishLabel(key)
-        local kind, name = key:match("^(%a+):(.*)$")
-        return kind == "zone" and ("Fishing in " .. name) or kind == "sub" and ("Fishing at " .. name) or name
+    -- Fishing: each zone, its own catches, then its subzones (each
+    -- foldable), then the pools.
+    if not category or category == "fishStats" then
+        local fish = root.fishStats or {}
+        local zones, subs, pools = {}, {}, {}
+        for key, stats in pairs(fish) do
+            local kind, name = key:match("^(%a+):(.*)$")
+            if kind == "zone" then
+                zones[name] = stats
+            elseif kind == "sub" then
+                local subzone, zone = name:match("^(.*), ([^,]+)$")
+                zone = zone or name
+                subs[zone] = subs[zone] or {}
+                subs[zone][subzone or name] = { key = key, stats = stats }
+            elseif kind == "pool" then
+                pools[name] = { key = key, stats = stats }
+            end
+        end
+        local zoneNames = {}
+        for name in pairs(zones) do zoneNames[#zoneNames + 1] = name end
+        for name in pairs(subs) do if not zones[name] then zoneNames[#zoneNames + 1] = name end end
+        table.sort(zoneNames, function(x, y)
+            local cx, cy = zones[x] and zones[x].catches or 0, zones[y] and zones[y].catches or 0
+            if cx ~= cy then return cx > cy end
+            return x < y
+        end)
+        local started = false
+        local function Start() if not started then Group("Fishing") started = true end end
+        for _, zone in ipairs(zoneNames) do
+            local stats = zones[zone] or { catches = 0, items = {} }
+            local zoneMatches = Matches("Fishing in " .. zone)
+            local any = Any(stats, "Fishing in " .. zone)
+            for subzone, sub in pairs(subs[zone] or {}) do
+                if Any(sub.stats, subzone) or zoneMatches then any = true end
+            end
+            if any then
+                Start()
+                local zoneKey = "zone:" .. zone
+                if not Header(1, "fish:" .. zoneKey, ("Fishing in %s: %d %s"):format(zone, stats.catches,
+                    stats.catches == 1 and "catch" or "catches"),
+                    function() ForgetDrops("fishStats", zoneKey, nil, nil, character) end) then
+                    Items(2, "fishStats", zoneKey, stats, "items", stats.catches, "catches", zoneMatches)
+                    local subNames = {}
+                    for subzone in pairs(subs[zone] or {}) do subNames[#subNames + 1] = subzone end
+                    table.sort(subNames, function(x, y)
+                        local cx, cy = subs[zone][x].stats.catches, subs[zone][y].stats.catches
+                        if cx ~= cy then return cx > cy end
+                        return x < y
+                    end)
+                    for _, subzone in ipairs(subNames) do
+                        local sub = subs[zone][subzone]
+                        local subMatches = zoneMatches or Matches(subzone)
+                        if subMatches or Any(sub.stats, subzone) then
+                            if not Header(2, "fish:" .. sub.key, ("%s: %d %s"):format(subzone, sub.stats.catches,
+                                sub.stats.catches == 1 and "catch" or "catches"),
+                                function() ForgetDrops("fishStats", sub.key, nil, nil, character) end) then
+                                Items(3, "fishStats", sub.key, sub.stats, "items", sub.stats.catches, "catches", subMatches)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        local poolNames = {}
+        for name, pool in pairs(pools) do
+            if Any(pool.stats, name) then poolNames[#poolNames + 1] = name end
+        end
+        table.sort(poolNames)
+        if #poolNames > 0 then
+            Start()
+            if not Header(1, "fish:pools", "Pools", nil) then
+                for _, name in ipairs(poolNames) do
+                    local pool = pools[name]
+                    if not Header(2, "fish:" .. pool.key, ("%s: %d %s"):format(name, pool.stats.catches,
+                        pool.stats.catches == 1 and "catch" or "catches"),
+                        function() ForgetDrops("fishStats", pool.key, nil, nil, character) end) then
+                        Items(3, "fishStats", pool.key, pool.stats, "items", pool.stats.catches, "catches", Matches(name))
+                    end
+                end
+            end
+        end
     end
-    Section("fishStats", "Fishing", function(stats) return stats.catches end, FishLabel,
-        function(key, stats, all)
-            lines[#lines + 1] = { header = true, text = ("%s: %d %s"):format(FishLabel(key), stats.catches,
-                stats.catches == 1 and "catch" or "catches"),
-                reset = function() ForgetDrops("fishStats", key, nil, nil, character) end }
-            Items("fishStats", key, stats, "items", stats.catches, "catches", all)
-        end)
     return lines
 end
 
@@ -1707,6 +1796,14 @@ local function DropsRow(frame, index)
     row.button:SetPoint("RIGHT", 0, 0)
     row.button:SetText("Reset")
     row.text:SetPoint("RIGHT", row.button, "LEFT", -6, 0)
+    -- A click on a header folds or opens it.
+    row:EnableMouse(true)
+    row:SetScript("OnMouseUp", function(self)
+        if not self.foldKey then return end
+        frame.collapsed = frame.collapsed or {}
+        frame.collapsed[self.foldKey] = not self.folded
+        Safe("drops", DrawDropsWindow)()
+    end)
     frame.rows[index] = row
     return row
 end
@@ -1760,7 +1857,7 @@ function ShowDropsWindow()
         frame.searchLabel:SetPoint("TOPLEFT", 18, -82)
         frame.searchLabel:SetText("Search:")
         frame.search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-        frame.search:SetSize(170, 20)
+        frame.search:SetSize(120, 20)
         frame.search:SetPoint("LEFT", frame.searchLabel, "RIGHT", 10, 0)
         frame.search:SetAutoFocus(false)
         frame.search:SetScript("OnTextChanged", function()
@@ -1768,8 +1865,18 @@ function ShowDropsWindow()
             Safe("drops", DrawDropsWindow)()
         end)
         frame.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        frame.collapseAll = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        frame.collapseAll:SetSize(24, 24)
+        frame.collapseAll:SetPoint("LEFT", frame.search, "RIGHT", 8, 0)
+        frame.collapseAll.label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        frame.collapseAll.label:SetPoint("LEFT", frame.collapseAll, "RIGHT", 0, 0)
+        frame.collapseAll.label:SetText("Collapse all")
+        frame.collapseAll:SetScript("OnClick", function(self)
+            frame.collapsed, frame.offset = { ALL = self:GetChecked() and true or false }, 0
+            Safe("drops", DrawDropsWindow)()
+        end)
         frame.who = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.who:SetSize(180, 22)
+        frame.who:SetSize(140, 22)
         frame.who:SetPoint("TOPRIGHT", -20, -80)
         frame.who:SetScript("OnClick", function(self)
             local entries = { { "All characters", function()
@@ -1824,7 +1931,9 @@ function DrawDropsWindow()
     local frame = dropsFrame
     if not frame then return end
     local filter = frame.search and frame.search:GetText() or ""
-    local lines = DropCountLines(frame.category, filter, frame.character)
+    frame.collapsed = frame.collapsed or {}
+    local lines = DropCountLines(frame.category, filter, frame.character, frame.collapsed)
+    if frame.collapseAll and frame.collapseAll.SetChecked then frame.collapseAll:SetChecked(frame.collapsed.ALL and true or false) end
     for index, choice in ipairs(DROP_CATEGORIES) do
         local tab = frame.tabs[index]
         if tab and tab.SetEnabled then tab:SetEnabled(choice.key ~= frame.category) end
@@ -1841,7 +1950,9 @@ function DrawDropsWindow()
     for index = 1, shown do
         local line, row = lines[index + frame.offset], DropsRow(frame, index)
         row:ClearAllPoints()
-        local indent = line.group and 16 or line.header and 24 or 36
+        local indent = 16 + ({ 0, 8, 20, 32 })[(line.level or (line.group and 0 or line.header and 1 or 2)) + 1]
+        row.foldKey = line.foldKey
+        row.folded = line.foldKey and line.text:sub(1, 1) == "+" or false
         row:SetPoint("TOPLEFT", indent, -106 - (index - 1) * 19)
         row:SetWidth(DROPS_WIDTH - indent - 20)
         if line.group then

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.26
+
+- Drop counts (`/bartab drops`): fishing is grouped by zone. Each zone shows its own catches, then its subzones beneath it, with pools under a Pools heading. Click any heading (a zone, subzone, pool, vein, herb or creature) to fold or open it, and tick "Collapse all" to fold everything at once (untick to open it all again).
+
 ## 1.60.1.25
 
 - A Features tab in the settings: BarTab's optional features in one list, each with an on/off switch and a description. It has the switches from the other tabs (alerts, tooltips, the border, tool offers, the auction house tab, the minimap button...) plus new ones: station and vendor tags on bars, stripes for held materials, vein/herb/creature tooltip lines (separate from item tooltips), "Drops from:" on bar tooltips, counting drops at all, and the login notes about requests. A feature turned off disappears entirely.
