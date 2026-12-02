@@ -13,7 +13,10 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.25: features tab and tool offers") .. "\n\n"
+        text = H("New in 1.60.1.26: tidier drop counts and tooltips") .. "\n\n"
+            .. B .. "In " .. C("/bartab drops") .. ", fishing is grouped by zone and subzone; click a heading to fold it, or tick Collapse all.\n"
+            .. B .. "Vein and herb tooltips are narrower: each drop chance is on its own line.\n\n"
+            .. H("New in 1.60.1.25: features tab and tool offers") .. "\n\n"
             .. B .. "A Features tab in the settings turns each optional feature on or off.\n"
             .. B .. "A vendor selling a profession tool you need and don't have offers to buy it.\n"
             .. B .. "\"Make until I have...\" bars now alert when you can make the rest.\n\n"

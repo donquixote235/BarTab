@@ -1,13 +1,9 @@
-# BarTab 1.60.1.25: features tab and tool offers
+# BarTab 1.60.1.26: tidier drop counts and node tooltips
 
 A /reload is enough after installing; no new files this time.
 
 ## New
 
-- **Features tab:** every optional BarTab feature in one list in the settings, each with an on/off switch and a description. New switches include station and vendor tags on bars, stripes for held materials, vein/herb/creature tooltip lines (now separate from item tooltips), "Drops from:" on bar tooltips, counting drops at all, and the login notes about requests. A feature turned off disappears entirely.
-- **Profession tools at vendors:** a vendor selling a tool you need and don't have (Blacksmith Hammer, Mining Pick, Skinning Knife, Arclight Spanner, a fishing pole) offers to buy it: Buy, Not now or Don't ask again. A tool another profession's recipe needs counts too ("Handful of Copper Bolts needs one"). Anything the game accepts in its place, or a Gnomish Army Knife, counts as having one. "Offer profession tools at vendors" turns it off.
-
-## Fixed
-
-- "Alert when you can make the rest" now works on "Make until I have..." bars (Rough Blasting Powder 42 / 56), and they show the lighter "could make" stretch.
-- Turning off "Glowing border around bars you can craft right here" and "Sum up the last session at login" now sticks.
+- **Fishing grouped by zone:** in `/bartab drops`, each zone shows its own catches with its subzones beneath it, and pools sit under their own heading.
+- **Foldable headings:** click any heading in the drop counts (a zone, subzone, pool, vein, herb or creature) to fold or open it. "Collapse all" folds everything at once.
+- **Narrower vein and herb tooltips:** the drop chance sits on its own line under each bar, and a bar named for the item no longer repeats it ("Coarse Stone 0/29 for Sheela (Coarse Blasting Powder)").
