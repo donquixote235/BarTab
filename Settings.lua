@@ -287,6 +287,8 @@ function BuildConfigFrame()
             end, R + 4)
         g, st = Flag("sessionAtLogin")
         yr = AddCheck(fpage, yr, "Session summary at login", "At login, a line summing up your last session.", g, st, R + 4)
+        g, st = Flag("cooldownNotes")
+        yr = AddCheck(fpage, yr, "Profession cooldown notes", "At login, which cooldowns (Mooncloth, transmutes, Salt Shaker) are ready on your characters, and a line when one of yours is ready again.", g, st, R + 4)
         g, st = Flag("requestNotices")
         yr = AddCheck(fpage, yr, "Login notes about requests", "At login, what crafts and asks are waiting on you and your other characters.", g, st, R + 4)
         yr = AddCheck(fpage, yr, "Mark tracked recipes", "A mark on tracked recipes in the profession window's list.",

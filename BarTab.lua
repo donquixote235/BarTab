@@ -406,6 +406,12 @@ function ShowBarTooltip(owner)
     if item.notLearned then
         GameTooltip:AddLine("Not learned yet" .. (item.needSkill and (" (needs " .. item.needSkill .. ")") or "")
             .. "; becomes active when you learn it", 1, 0.82, 0, true)
+        local okWhere, where = pcall(RecipeSources, item.recipeName)
+        if okWhere and where and #where > 0 then
+            for _, line in ipairs(where) do GameTooltip:AddLine(line, 0.8, 0.8, 0.8) end
+        else
+            GameTooltip:AddLine("Where to learn it: not at a trainer or vendor you've visited", 0.6, 0.6, 0.6, true)
+        end
     end
     local afterLabel = AfterCraftLabel(item)
     if CountsDown(item) then

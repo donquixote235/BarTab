@@ -2,6 +2,10 @@
 
 ## 1.60.1.27
 
+- Profession cooldowns: BarTab notes Mooncloth, transmutes and the Salt Shaker on each character (when the profession loads, after you make or use one, and at login). At login, one line says what's ready on any character ("Cooldowns ready: Mooncloth (you) and Transmute: Arcanite (Vespera)"), and in the session a line and a soft sound say when one of yours is ready again. `/bartab cooldowns` lists them all with the time left. "Profession cooldown notes" on the Features tab turns the notes off.
+- Your craft key also makes what your other characters need that this character can make (Copper Bar for Ein), once your own bars have nothing ready.
+- At the bank, the take-out offer includes materials to make what your other characters need, when this character can make it (ore to smelt Copper Bar for Ein), for what you can't send as it is.
+- Where to learn a recipe: a tracked recipe you haven't learned shows the trainers and vendors that teach or sell it in its tooltip and when you click it ("Trainer: Josef (Orgrimmar), skill 230"; "Sold by ... (Booty Bay), 1.2g, limited stock"). Vendors are noted as you open them, trainers as any of your characters visit them.
 - A "For your other characters" bar for something this character can make (Copper Bar for Ein, from the ore in your bags) now crafts it when clicked, as many as are still short and your materials allow, instead of only saying to gather it. Its tooltip says so ("Click: make them (Smelt Copper)..."). Without the materials, it says what's missing.
 
 ## 1.60.1.26

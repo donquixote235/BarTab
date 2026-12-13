@@ -48,6 +48,7 @@ HELP_TOPICS = {
         "  " .. cmd("/bartab profit") .. " (profession open) - what each recipe earns sold to a vendor or at auction, your way of counting materials.",
         "  " .. cmd("/bartab next") .. " - what to craft next: recipes ranked by what a skill point costs (or takes).",
         "  " .. cmd("/bartab drops") .. " - everything BarTab has counted from gathering, looting and fishing, with Reset buttons (" .. cmd("/bartab drops reset [name]") .. " also works).",
+        "  " .. cmd("/bartab cooldowns") .. " - profession cooldowns (Mooncloth, transmutes, Salt Shaker) on all your characters, and when each is ready.",
         "  " .. cmd("/bartab session") .. " - what you've crafted, gained in skill, gathered and spent since you logged in (" .. cmd("last") .. " for the session before).",
         "  In the list: hover for the breakdown, click to show the recipe, Shift-click to search the auction house, right-click to track.",
     },
@@ -577,6 +578,10 @@ SlashCmdList.BARTAB = function(message)
         else
             Print("Open your bank first; BarTab then offers to take out what your bars are short of.")
         end
+
+    elseif command == "cooldowns" or command == "cooldown" or command == "cd" then
+        Safe("cooldowns", ScanItemCooldowns)()
+        Safe("cooldowns", ShowCooldowns)()
 
     elseif command == "drops" then
         local what = (args or ""):match("^[Rr]eset%s*(.*)$")

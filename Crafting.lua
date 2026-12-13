@@ -691,8 +691,11 @@ end
 function CraftItem(itemKey, action)
     local item = trackedItems[itemKey]
     if item and item.notLearned then
+        local okWhere, where = pcall(RecipeSources, item.recipeName)
+        where = okWhere and where or {}
         Print("You haven't learned " .. (item.recipeName or DisplayName(item)) .. " yet"
-            .. (item.needSkill and (" (needs " .. item.needSkill .. ")") or "") .. ".")
+            .. (item.needSkill and (" (needs " .. item.needSkill .. ")") or "")
+            .. (#where > 0 and (". " .. table.concat(where, "; ")) or "") .. ".")
         return
     end
 
@@ -3904,6 +3907,60 @@ function IsRecipeLearned(recipeID)
     return ok and type(info) == "table" and info.learned and true or false
 end
 
+-- Where to learn a recipe: the trainers (any of your characters visited)
+-- and vendors (noted at every vendor you open) that teach or sell it.
+-- settings.recipeVendors[lower recipe name] = { vendor, zone, item, price, limited }.
+function RecordRecipeVendors()
+    if not (GetMerchantNumItems and GetMerchantItemInfo) then return end
+    local vendor = UnitName and UnitName("npc")
+    if not vendor or (issecretvalue and issecretvalue(vendor)) then return end
+    local zone = GetZoneText and GetZoneText() or nil
+    settings.recipeVendors = settings.recipeVendors or {}
+    for index = 1, GetMerchantNumItems() do
+        local itemName, _, price, _, numAvailable = GetMerchantItemInfo(index)
+        if type(itemName) == "string" then
+            for _, prefix in ipairs(RECIPE_ITEM_PREFIXES) do
+                local rest = itemName:match("^" .. prefix .. ":%s*(.+)$")
+                if rest then
+                    settings.recipeVendors[string.lower(rest)] = { vendor = vendor, zone = zone, item = itemName,
+                        price = price, limited = (numAvailable and numAvailable ~= -1) or nil }
+                    break
+                end
+            end
+        end
+    end
+end
+
+-- { "Trainer: Brikk Keencraft (Booty Bay), skill 225", "Sold by ... " }, or {}.
+function RecipeSources(recipeName)
+    local lines = {}
+    if not recipeName then return lines end
+    local key = string.lower(recipeName)
+    local trainers = {}
+    for _, data in pairs(settings.training or {}) do
+        for _, recipes in pairs(data.recipes or {}) do
+            for name, entry in pairs(recipes) do
+                if string.lower(name) == key and entry.trainer then
+                    local where = entry.trainer .. ((entry.zone and entry.zone ~= "") and (" (" .. entry.zone .. ")") or "")
+                    if not trainers[where] then
+                        trainers[where] = true
+                        lines[#lines + 1] = "Trainer: " .. where
+                            .. ((entry.skill or 0) > 0 and (", skill " .. entry.skill) or "")
+                    end
+                end
+            end
+        end
+    end
+    local sold = settings.recipeVendors and settings.recipeVendors[key]
+    if sold then
+        lines[#lines + 1] = ("Sold by %s%s%s%s"):format(sold.vendor,
+            (sold.zone and sold.zone ~= "") and (" (" .. sold.zone .. ")") or "",
+            (sold.price and sold.price > 0 and FormatMoney) and (", " .. FormatMoney(sold.price)) or "",
+            sold.limited and ", limited stock" or "")
+    end
+    return lines
+end
+
 -- Tooltip line for a recipe item, or nil.
 function RecipeItemHint(itemName)
     local recipe = RecipeFromItemName(itemName)
@@ -4843,6 +4900,7 @@ pcall(vendorWatcher.RegisterEvent, vendorWatcher, "MERCHANT_CLOSED")
 pcall(vendorWatcher.RegisterEvent, vendorWatcher, "MERCHANT_UPDATE")
 pcall(vendorWatcher.RegisterEvent, vendorWatcher, "BAG_UPDATE_DELAYED")
 vendorWatcher:SetScript("OnEvent", function(_, event)
+    if event == "MERCHANT_SHOW" or event == "MERCHANT_UPDATE" then pcall(RecordRecipeVendors) end
     if event == "MERCHANT_UPDATE" then
         -- Item details that arrived late (the list fills in as they load).
         pcall(RecordVendorPrices)
@@ -5507,8 +5565,31 @@ function FindBankAltWithdrawals()
         who[need.itemID] = who[need.itemID] or {}
         who[need.itemID][need.to] = true
     end
-    for _, need in ipairs(AltShortfalls()) do
-        if need.via then
+    local shortfalls = AltShortfalls()
+    -- What you can make for them yourself (Copper Bar for Ein, smelted here):
+    -- the materials come out too, for what you can't send as it is. Their
+    -- own "ore for bars" need then goes, so the ore isn't taken out twice.
+    local makeHere = {}
+    for _, need in ipairs(shortfalls) do
+        if not need.via then
+            local producer = ProducerFor(need.itemID, need.name)
+            local reagents = producer and producer.recipeID and GetRecipeReagents(producer.recipeID)
+            if reagents and #reagents > 0 then
+                makeHere[need.itemID] = true
+                local stillShort = need.short - BagSpare(need.itemID) - BankFree(need.itemID)
+                if stillShort > 0 then
+                    local crafts = math.ceil(stillShort / math.max(1, producer.qty or 1))
+                    for _, reagent in ipairs(reagents) do
+                        Want({ itemID = reagent.itemID, name = reagent.name, to = need.to }, crafts * reagent.need)
+                    end
+                end
+            end
+        end
+    end
+    for _, need in ipairs(shortfalls) do
+        if need.via and makeHere[need.via.itemID] then
+            -- (Made here instead.)
+        elseif need.via then
             -- Ore for bars: only for the bars you can't send them yourself.
             local parentID = need.via.itemID
             local stillShort = need.via.short - BagSpare(parentID) - BankFree(parentID)
@@ -8500,6 +8581,25 @@ function CraftNextReady()
             end
         end
     end
+    -- Then what your other characters need that this one can make (Copper
+    -- Bar for Ein), in list order.
+    for _, key in ipairs(GetSortedKeys()) do
+        local item = trackedItems[key]
+        if item.altNeed and IsShown(item) and GetBarCount(item) < item.goal then
+            local producer = AltNeedProducer(item)
+            if producer and (GetCraftableCount(producer.recipeID) or 0) >= 1 then
+                local unmet = UnmetRequirements(producer.recipeID)
+                if #unmet == 0 then
+                    CraftLog("craft key: making " .. item.name .. " for " .. tostring(item.altName))
+                    CraftForAlt(item)
+                    return true
+                elseif not elsewhere then
+                    elsewhere = ("%s for %s requires %s"):format(producer.recipeName or item.name, item.altName,
+                        JoinNames(unmet))
+                end
+            end
+        end
+    end
     Print(elsewhere and ("Nothing can be crafted here (" .. elsewhere .. ").") or "Nothing is ready to craft.")
     return false
 end
@@ -10383,3 +10483,224 @@ function CraftRequestNotice()
         .. (CharSetting("requestBars") ~= false and ". Their bars are in your list." or ".")
         .. " /bartab request to see or decline them.")
 end
+
+-- Profession cooldowns ---------------------------------------------------------
+-- Crafts and items you can only use every so often (Mooncloth, transmutes,
+-- the Salt Shaker), for every character: settings.cooldowns["Name-Realm"]
+-- [key] = { name =, readyAt = (time() when it's ready; 0 = ready now),
+-- announced = the readyAt already announced }. key: "r<recipeID>" or
+-- "i<itemID>". Noted when a profession loads, after one is made or used,
+-- and at login; a note at login lists what's ready, and a line in the
+-- session when one of yours comes off cooldown. settings.cooldownNotes
+-- (Features tab) turns the notes off.
+COOLDOWN_RECIPES = {
+    [18560] = "Mooncloth",
+    [17187] = "Transmute: Arcanite",
+    [11479] = "Transmute: Iron to Gold",
+    [11480] = "Transmute: Mithril to Truesilver",
+    [17559] = "Transmute: Air to Fire",
+    [17560] = "Transmute: Fire to Earth",
+    [17561] = "Transmute: Earth to Water",
+    [17562] = "Transmute: Water to Air",
+    [17563] = "Transmute: Undeath to Water",
+    [17564] = "Transmute: Water to Undeath",
+    [17565] = "Transmute: Life to Earth",
+    [17566] = "Transmute: Earth to Life",
+    [25146] = "Transmute: Elemental Fire",
+}
+COOLDOWN_ITEMS = {
+    [15846] = "Salt Shaker",
+}
+
+function CooldownNotesOn()
+    return settings.cooldownNotes ~= false
+end
+
+local function MyCooldowns()
+    settings.cooldowns = settings.cooldowns or {}
+    local key = CharacterKey()
+    settings.cooldowns[key] = settings.cooldowns[key] or {}
+    return settings.cooldowns[key]
+end
+
+local function NoteCooldown(key, name, remaining)
+    local list = MyCooldowns()
+    local entry = list[key] or {}
+    list[key] = entry
+    entry.name = name or entry.name
+    local now = time()
+    if remaining and remaining > 1 then
+        entry.readyAt = now + math.floor(remaining)
+    else
+        entry.readyAt = 0
+    end
+end
+
+-- Seconds left on a recipe's cooldown (0 = ready), or nil if unknown.
+function RecipeCooldownLeft(recipeID)
+    if C_TradeSkillUI and C_TradeSkillUI.GetRecipeCooldown then
+        local ok, left = pcall(C_TradeSkillUI.GetRecipeCooldown, recipeID)
+        if ok and type(left) == "number" then return left end
+    end
+    local start, duration
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local ok, info = pcall(C_Spell.GetSpellCooldown, recipeID)
+        if ok and type(info) == "table" then start, duration = info.startTime, info.duration end
+    elseif GetSpellCooldown then
+        local ok, s, d = pcall(GetSpellCooldown, recipeID)
+        if ok then start, duration = s, d end
+    end
+    if type(start) ~= "number" or type(duration) ~= "number" then return nil end
+    -- (A global cooldown of a second or two isn't the recipe's.)
+    if start == 0 or duration <= 2 then return 0 end
+    return math.max(0, start + duration - GetTime())
+end
+
+-- The open (or quietly loaded) profession's cooldown recipes: the known
+-- ones, and any other learned recipe that's on cooldown now.
+function ScanRecipeCooldowns()
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) then return end
+    local ok, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+    if not ok or type(ids) ~= "table" then return end
+    local list = MyCooldowns()
+    for _, recipeID in ipairs(ids) do
+        local okInfo, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
+        if okInfo and type(info) == "table" and info.learned then
+            local known = COOLDOWN_RECIPES[recipeID] or list["r" .. recipeID]
+            local left = (known or C_TradeSkillUI.GetRecipeCooldown) and RecipeCooldownLeft(recipeID)
+            if left and (known or left > 60) then
+                NoteCooldown("r" .. recipeID, info.name or COOLDOWN_RECIPES[recipeID], left)
+            end
+        end
+    end
+end
+
+function ScanItemCooldowns()
+    local getCooldown = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if not getCooldown then return end
+    for itemID, name in pairs(COOLDOWN_ITEMS) do
+        if CountOwned(itemID) > 0 then
+            local ok, start, duration = pcall(getCooldown, itemID)
+            if ok and type(start) == "number" and type(duration) == "number" then
+                local left = (start > 0 and duration > 2) and math.max(0, start + duration - GetTime()) or 0
+                NoteCooldown("i" .. itemID, GetItemNameByID(itemID) or name, left)
+            end
+        end
+    end
+end
+
+-- "2 days 4 h", "5 h 10 min", "12 min".
+function CooldownTimeText(seconds)
+    local minutes = math.ceil(seconds / 60)
+    if minutes < 60 then return minutes .. " min" end
+    local hours = math.floor(minutes / 60)
+    if hours < 24 then
+        local rest = minutes - hours * 60
+        return rest > 0 and (hours .. " h " .. rest .. " min") or (hours .. " h")
+    end
+    local days = math.floor(hours / 24)
+    local rest = hours - days * 24
+    return days .. (days == 1 and " day" or " days") .. (rest > 0 and (" " .. rest .. " h") or "")
+end
+
+-- { { character, name, left (0 = ready) } }, ready first, then soonest.
+function CooldownList()
+    local list, now = {}, time()
+    for character, entries in pairs(settings.cooldowns or {}) do
+        for _, entry in pairs(entries) do
+            list[#list + 1] = { character = character, name = entry.name or "?",
+                left = math.max(0, (entry.readyAt or 0) - now) }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.left ~= b.left then return a.left < b.left end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.character < b.character
+    end)
+    return list
+end
+
+local function WhoText(character)
+    return character == CharacterKey() and "you" or CharacterName(character)
+end
+
+-- At login: one line of what's ready, on any character.
+function CooldownLoginNotice()
+    if not CooldownNotesOn() then return end
+    pcall(ScanItemCooldowns)
+    local byName, order = {}, {}
+    for _, row in ipairs(CooldownList()) do
+        if row.left == 0 then
+            if not byName[row.name] then byName[row.name] = {} order[#order + 1] = row.name end
+            table.insert(byName[row.name], WhoText(row.character))
+        end
+    end
+    if #order == 0 then return end
+    local parts = {}
+    for _, name in ipairs(order) do parts[#parts + 1] = name .. " (" .. JoinNames(byName[name], 4) .. ")" end
+    Print("Cooldowns ready: " .. JoinNames(parts, 6) .. ". /bartab cooldowns for the rest.")
+    -- Said once; the session line is for ones that come off cooldown later.
+    for _, entry in pairs(MyCooldowns()) do
+        if (entry.readyAt or 0) <= time() then entry.announced = entry.readyAt end
+    end
+end
+
+-- In the session: yours that just came off cooldown.
+function CheckCooldownsReady()
+    if not CooldownNotesOn() then return end
+    local now = time()
+    for _, entry in pairs(MyCooldowns()) do
+        local readyAt = entry.readyAt or 0
+        if readyAt > 0 and readyAt <= now and entry.announced ~= readyAt then
+            entry.announced = readyAt
+            Print((entry.name or "A cooldown") .. " is ready to make again.")
+            if PlaySound then pcall(PlaySound, 3081, "Master") end
+        end
+    end
+end
+
+function ShowCooldowns()
+    local list = CooldownList()
+    if #list == 0 then
+        Print("No profession cooldowns noted yet. Open a profession that has one (Tailoring for Mooncloth, Alchemy for transmutes), or carry a Salt Shaker, on each character once.")
+        return
+    end
+    Print("Profession cooldowns:")
+    for _, row in ipairs(list) do
+        Print(("  %s (%s): %s"):format(row.name, WhoText(row.character),
+            row.left == 0 and "|cff4dff4dready|r" or ("ready in " .. CooldownTimeText(row.left))))
+    end
+end
+
+cooldownWatcher = CreateFrame("Frame")
+pcall(cooldownWatcher.RegisterEvent, cooldownWatcher, "PLAYER_LOGIN")
+pcall(cooldownWatcher.RegisterEvent, cooldownWatcher, "TRADE_SKILL_LIST_UPDATE")
+pcall(cooldownWatcher.RegisterEvent, cooldownWatcher, "UNIT_SPELLCAST_SUCCEEDED")
+cooldownWatcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
+    if event == "PLAYER_LOGIN" then
+        C_Timer.After(10, function() Safe("cooldowns", CooldownLoginNotice)() end)
+        if C_Timer.NewTicker then
+            C_Timer.NewTicker(30, function() Safe("cooldowns", CheckCooldownsReady)() end)
+        end
+    elseif event == "TRADE_SKILL_LIST_UPDATE" then
+        if cooldownScanPending then return end
+        cooldownScanPending = true
+        C_Timer.After(0.7, function()
+            cooldownScanPending = nil
+            Safe("cooldowns", ScanRecipeCooldowns)()
+        end)
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" and unit == "player" then
+        if issecretvalue and issecretvalue(spellID) then return end
+        local list = settings and settings.cooldowns and MyCooldowns()
+        if spellID and (COOLDOWN_RECIPES[spellID] or (list and list["r" .. spellID])) then
+            -- The cooldown starts as the craft finishes.
+            C_Timer.After(1, function()
+                local left = RecipeCooldownLeft(spellID)
+                if left then
+                    NoteCooldown("r" .. spellID, (GetRecipeName and GetRecipeName(spellID)) or COOLDOWN_RECIPES[spellID], left)
+                end
+            end)
+        end
+        C_Timer.After(1, function() Safe("cooldowns", ScanItemCooldowns)() end)
+    end
+end)
