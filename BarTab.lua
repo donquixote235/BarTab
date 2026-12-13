@@ -321,7 +321,13 @@ function ShowBarTooltip(owner)
         GameTooltip:SetText(DisplayName(item))
         GameTooltip:AddLine(("%s's bars are short %d %s (from their last saved bags and bank)."):format(
             item.altName, item.goal, item.name), 1, 1, 1, true)
-        GameTooltip:AddLine("Gather them, and BarTab offers to mail them at a mailbox.", 0.5, 1, 0.5, true)
+        local okMake, producer = pcall(AltNeedProducer, item)
+        if okMake and producer then
+            GameTooltip:AddLine(("Click: make them (%s), and BarTab offers to mail them at a mailbox."):format(
+                producer.recipeName or item.name), 0.5, 1, 0.5, true)
+        else
+            GameTooltip:AddLine("Gather them, and BarTab offers to mail them at a mailbox.", 0.5, 1, 0.5, true)
+        end
         AddStorageLines(item.name)
         pcall(AddSourceLines, item.name)
         GameTooltip:AddLine("Right-click: hide it, or turn this off", 0.7, 0.7, 0.7)

@@ -726,6 +726,7 @@ function CraftItem(itemKey, action)
         return
     end
     if item and item.altNeed then
+        if CraftForAlt(item) then return end
         Print(("%s's bars need %d %s; gather them and BarTab offers to mail them at a mailbox."):format(
             item.altName, item.goal, item.name))
         return
@@ -7695,6 +7696,44 @@ function SyncAltNeedBars()
         item.order = item.order and item.order >= 100000 and item.order or order
     end
     if changed then UpdateBars() end
+end
+
+-- A bar for another character's material that this one can make (Copper
+-- Bar from the ore in your bags): a click makes what's still short, as many
+-- as your materials allow. Returns true when it handled the click (crafted,
+-- or said why it couldn't); false when this character has no such recipe.
+function AltNeedProducer(item)
+    local producer = ProducerFor(item.itemID, item.name)
+    if not (producer and producer.recipeID) then return nil end
+    return producer
+end
+
+function CraftForAlt(item)
+    local producer = AltNeedProducer(item)
+    if not producer then return false end
+    local short = item.goal - math.min(GetBarCount(item), item.goal)
+    if short <= 0 then
+        Print(("You have the %d %s for %s: mail them at a mailbox."):format(item.goal, item.name, item.altName))
+        return true
+    end
+    local crafts = math.ceil(short / math.max(1, producer.qty or 1))
+    local craftable = GetCraftableCount(producer.recipeID) or 0
+    if craftable < 1 then
+        local missing = {}
+        for _, reagent in ipairs(GetRecipeReagents(producer.recipeID) or {}) do
+            if reagent.have < reagent.need then
+                missing[#missing + 1] = reagent.name .. " (" .. reagent.have .. "/" .. reagent.need .. ")"
+            end
+        end
+        Print(("Can't make %s for %s yet%s."):format(producer.recipeName or item.name, item.altName,
+            #missing > 0 and (": missing " .. table.concat(missing, ", ")) or ""))
+        return true
+    end
+    local amount = math.min(crafts, craftable)
+    -- Made like a chain step: named for what it makes, no bar of its own.
+    TryCraft({ recipeID = producer.recipeID, profession = producer.profession, skillLineID = producer.skillLineID,
+        name = item.name, label = producer.recipeName }, amount)
+    return true
 end
 
 -- At login: one line about what you're already carrying for your other

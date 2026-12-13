@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.27
+
+- A "For your other characters" bar for something this character can make (Copper Bar for Ein, from the ore in your bags) now crafts it when clicked, as many as are still short and your materials allow, instead of only saying to gather it. Its tooltip says so ("Click: make them (Smelt Copper)..."). Without the materials, it says what's missing.
+
 ## 1.60.1.26
 
 - Vein and herb tooltips are narrower: the drop chance is on its own line under each bar, and a bar named for the item no longer repeats it ("Coarse Stone 0/29 for Sheela (Coarse Blasting Powder)" instead of "... for Coarse Stone for Sheela ...").
