@@ -5709,7 +5709,7 @@ end
 -- force: /bartab bank (asks even with the setting off).
 function OfferBankWithdrawals(force)
     local mode = settings.bankWithdraw or "ask"
-    if bankJob then return end
+    if bankJob or not bankWindowOpen then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local list = (mode ~= "off" or force) and FindBankWithdrawals() or {}
     local okAlts, forAlts = pcall(FindBankAltWithdrawals)
@@ -6302,13 +6302,32 @@ function DepositStep()
     FinishDepositJob()
 end
 
+-- The bank closed (however the game says so): its windows close with it.
+function OnBankClosed()
+    bankWindowOpen = false
+    if itemPrompt and itemPrompt.spec and (itemPrompt.spec.kind == "take" or itemPrompt.spec.kind == "put") then
+        HideItemPrompt()
+    end
+end
+
+-- Newer clients also report closing a bank or mailbox as an "interaction"
+-- ending; some only that way.
+local function InteractionType(name, fallback)
+    return Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType[name] or fallback
+end
+
 bankWatcher = CreateFrame("Frame")
 pcall(bankWatcher.RegisterEvent, bankWatcher, "BANKFRAME_OPENED")
 pcall(bankWatcher.RegisterEvent, bankWatcher, "BANKFRAME_CLOSED")
-bankWatcher:SetScript("OnEvent", function(_, event)
+pcall(bankWatcher.RegisterEvent, bankWatcher, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+bankWatcher:SetScript("OnEvent", function(_, event, kind)
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        if kind == InteractionType("Banker", 8) then OnBankClosed() end
+        if kind == InteractionType("MailInfo", 17) then Safe("mail", OnMailboxClosed)() end
+        return
+    end
     if event == "BANKFRAME_CLOSED" then
-        bankWindowOpen = false
-        HideItemPrompt()
+        OnBankClosed()
         return
     end
     bankWindowOpen = true
@@ -8007,6 +8026,11 @@ end)
 
 -- force: /bartab mail (asks even with the setting off).
 function OfferMailSends(force)
+    -- Late (a letter taken after the mailbox closed): nothing to offer.
+    if not mailboxOpen then
+        if force then Print("Open a mailbox first.") end
+        return
+    end
     if (CharSetting("mailSend") or "ask") == "off" and not force then
         -- Off, except for what your other characters asked for.
         if mailJob or (InCombatLockdown and InCombatLockdown()) then return end
@@ -8288,6 +8312,19 @@ function FreeBagSlots()
     return free
 end
 
+-- The mailbox closed (MAIL_CLOSED, the interaction ending, or its window
+-- hiding): BarTab's mail windows close with it.
+function OnMailboxClosed()
+    if not mailboxOpen and not (mailPrompt and mailPrompt:IsShown()) then return end
+    mailboxOpen = false
+    collectJob = nil
+    -- Closing the mailbox returns attached items to your bags: the
+    -- letter in progress is over.
+    if mailJob then FinishMailJob(mailJob.waitingSend and "The mailbox closed before the letter was sent." or nil) end
+    if StaticPopup_Hide then StaticPopup_Hide("BARTAB_COLLECT") end
+    HideMailPrompt()
+end
+
 -- Once per mailbox visit, after the inbox has loaded. Offers the mail-out
 -- prompt afterwards (or straight away if there's nothing to take).
 function CheckBarTabLetters()
@@ -8385,6 +8422,10 @@ end
 mailWatcher:SetScript("OnEvent", function(_, event)
     if event == "MAIL_SHOW" then
         mailboxOpen = true
+        if MailFrame and MailFrame.HookScript and not mailFrameHooked then
+            mailFrameHooked = true
+            MailFrame:HookScript("OnHide", function() Safe("mail", OnMailboxClosed)() end)
+        end
         collectChecked = false
         C_Timer.After(2.5, function()
             if mailboxOpen then Safe("mail", CheckBarTabLetters)() end
@@ -8396,13 +8437,7 @@ mailWatcher:SetScript("OnEvent", function(_, event)
             end)
         end
     elseif event == "MAIL_CLOSED" then
-        mailboxOpen = false
-        collectJob = nil
-        -- Closing the mailbox returns attached items to your bags: the
-        -- letter in progress is over.
-        if mailJob then FinishMailJob(mailJob.waitingSend and "The mailbox closed before the letter was sent." or nil) end
-        if StaticPopup_Hide then StaticPopup_Hide("BARTAB_COLLECT") end
-        HideMailPrompt()
+        OnMailboxClosed()
     elseif event == "MAIL_SEND_SUCCESS" then
         Safe("mail", OnMailSent)(true)
     elseif event == "MAIL_FAILED" then

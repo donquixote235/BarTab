@@ -2,6 +2,7 @@
 
 ## 1.60.1.27
 
+- Fixed: BarTab's mail window could stay open (or open late) after the mailbox closed, and its take-out and put-away windows after the bank closed. They now close with the mailbox or bank however it closes (walking away, Escape, the close button), and nothing new opens once it's closed.
 - Posting an auction that would leave you short of what your bars, or your other characters' bars, need now asks first: "Copper Bar: your bars need 24 (Copper Mace), and Ein is short 10. Posting 20 leaves you 10 of the 34 needed. Post it anyway?" Bank copies count. "Warn before auctioning what crafts need" on the Features tab turns it off.
 - A bank character: choose one in Settings > Characters ("Bank character: ..."), and the mail prompt also offers them the crafting materials (ore, herbs, cloth, leather, parts) none of your characters' bars use, marked "for the bank". Anything a character needs still goes to that character, and what you untick stays with you next time. "Send unused materials to my bank character" turns it off for one character.
 - "Take out materials for my bank character" (Settings > Characters, Bank; off by default): at the bank, the take-out window also offers materials in your bank that none of your characters' bars use, to mail to your bank character. What you untick stays in the bank and isn't asked about again, and these materials aren't offered for putting away.
