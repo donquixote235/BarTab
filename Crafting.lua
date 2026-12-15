@@ -11079,7 +11079,8 @@ function UpdateButtonRow(specs, buttons, kinds, frame, open)
             if previous then
                 button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
             elseif frame and frame.IsShown and frame:IsShown() then
-                button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
+                -- Below the window's tabs (Inbox / Send Mail hang under it).
+                button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 8, -32)
             else
                 button:SetPoint("TOP", UIParent, "TOP", -128, -120)
             end
