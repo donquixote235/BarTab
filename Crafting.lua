@@ -8983,6 +8983,101 @@ function SetUpAuctionTab()
     if settings.auctionPanelOpen then SetAuctionPanelOpen(true) end
 end
 
+-- Warning before posting what your crafts need ----------------------------------
+-- Posting an auction that leaves you short of what your bars (or your other
+-- characters' bars) need asks first: "Copper Bar: your bars need 24 (Copper
+-- Mace...), and Ein is short 10. Posting 20 leaves you 6. Post anyway?"
+-- settings.auctionWarn (Features tab) turns it off.
+function AuctionWarnOn()
+    return settings.auctionWarn ~= false
+end
+
+-- The warning text for posting quantity of itemID, or nil if it's fine.
+function AuctionNeedWarning(itemID, quantity)
+    if not itemID or not quantity or quantity <= 0 then return nil end
+    local own = (MyKeepCounts() or {})[itemID] or 0
+    local altParts, altTotal = {}, 0
+    local okAlts, alts = pcall(AltShortfalls)
+    local byAlt = {}
+    for _, need in ipairs((okAlts and alts) or {}) do
+        if need.itemID == itemID and need.short > 0 then
+            byAlt[need.to] = (byAlt[need.to] or 0) + need.short
+            altTotal = altTotal + need.short
+        end
+    end
+    for name, short in pairs(byAlt) do altParts[#altParts + 1] = name .. " is short " .. short end
+    table.sort(altParts)
+    local needed = own + altTotal
+    if needed <= 0 then return nil end
+    local have = CountWhere(itemID, true, false)
+    local after = have - quantity
+    if after >= needed then return nil end
+    local name = GetItemNameByID(itemID) or "This item"
+    -- Which of your crafts use it.
+    local uses, seen = {}, {}
+    for _, item in pairs(trackedItems) do
+        if not item.altNeed and not item.container and ItemIDFor(item) == itemID then
+            local label = item.recipeName or (item.recipeID and GetRecipeName(item.recipeID))
+            if label and not seen[label] then seen[label] = true uses[#uses + 1] = label end
+        end
+    end
+    table.sort(uses)
+    local parts = {}
+    if own > 0 then
+        parts[#parts + 1] = ("your bars need %d%s"):format(own, #uses > 0 and (" (" .. JoinNames(uses, 3) .. ")") or "")
+    end
+    for _, part in ipairs(altParts) do parts[#parts + 1] = part end
+    return ("%s: %s. Posting %d leaves you %d of the %d needed.\n\nPost it anyway?"):format(name,
+        table.concat(parts, ", and "), quantity, math.max(0, after), needed)
+end
+
+-- Runs post() now, or after you agree to the warning.
+function CheckAuctionPost(itemID, quantity, post)
+    if not AuctionWarnOn() then return post() end
+    local okWarn, text = pcall(AuctionNeedWarning, itemID, quantity)
+    if not (okWarn and text) or not (StaticPopupDialogs and StaticPopup_Show) then return post() end
+    StaticPopupDialogs.BARTAB_AUCTION_WARN = StaticPopupDialogs.BARTAB_AUCTION_WARN or {
+        button1 = "Post anyway",
+        button2 = CANCEL or "Cancel",
+        OnAccept = function(_, data) if data and data.post then data.post() end end,
+        timeout = 0, whileDead = true, hideOnEscape = true,
+    }
+    StaticPopupDialogs.BARTAB_AUCTION_WARN.text = "BarTab: " .. text:gsub("%%", "%%%%")
+    StaticPopup_Show("BARTAB_AUCTION_WARN", nil, nil, { post = post })
+end
+
+-- Wraps the sell frames' PostItem: the item and quantity being posted.
+local function WrapSellFrame(frame)
+    if type(frame) ~= "table" or frame.barTabWarnWrapped or type(frame.PostItem) ~= "function" then return end
+    frame.barTabWarnWrapped = true
+    local original = frame.PostItem
+    frame.PostItem = function(self, ...)
+        local args = { ... }
+        local itemID, quantity
+        local okItem, location = pcall(self.GetItem, self)
+        if okItem and location and C_Item and C_Item.GetItemID then
+            local okID, id = pcall(C_Item.GetItemID, location)
+            itemID = okID and id or nil
+        end
+        if self.GetQuantity then
+            local okQty, qty = pcall(self.GetQuantity, self)
+            quantity = okQty and tonumber(qty) or nil
+        end
+        if not quantity and itemID and location and C_Item and C_Item.GetStackCount then
+            local okStack, stack = pcall(C_Item.GetStackCount, location)
+            quantity = okStack and stack or 1
+        end
+        return CheckAuctionPost(itemID, quantity or 1, function() return original(self, unpack(args)) end)
+    end
+end
+
+function SetUpAuctionWarning()
+    local ah = _G.AuctionHouseFrame
+    if not ah then return end
+    WrapSellFrame(ah.ItemSellFrame)
+    WrapSellFrame(ah.CommoditiesSellFrame)
+end
+
 auctionWatcher = CreateFrame("Frame")
 for _, auctionEvent in ipairs({ "AUCTION_HOUSE_SHOW", "BAG_UPDATE_DELAYED" }) do
     pcall(auctionWatcher.RegisterEvent, auctionWatcher, auctionEvent)
@@ -8990,7 +9085,10 @@ end
 auctionWatcher:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_SHOW" then
         -- The auction house window is built on first open; wait a moment.
-        C_Timer.After(0.2, function() pcall(SetUpAuctionTab) end)
+        C_Timer.After(0.2, function()
+            pcall(SetUpAuctionTab)
+            Safe("auction warning", SetUpAuctionWarning)()
+        end)
     elseif auctionPanel and auctionPanel:IsShown() then
         pcall(UpdateAuctionPanel)
     end

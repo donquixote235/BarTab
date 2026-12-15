@@ -276,6 +276,8 @@ function BuildConfigFrame()
         yr = Heading(R, yr - 6, "Shopping and other")
         g, st = Flag("offerTools")
         yr = AddCheck(fpage, yr, "Offer profession tools at vendors", "A vendor selling a tool you need and don't have offers to buy it.", g, st, R + 4)
+        g, st = Flag("auctionWarn")
+        yr = AddCheck(fpage, yr, "Warn before auctioning what crafts need", "Posting an auction that would leave you short of what your bars, or your other characters' bars, need asks first.", g, st, R + 4)
         yr = AddCheck(fpage, yr, "BarTab tab at the auction house", "A tab beside the auction house listing what your bars are short of.",
             function() return settings.auctionList ~= false end,
             function(v)
