@@ -809,6 +809,10 @@ function BuildConfigFrame()
         "At the bank, also offers what your other characters' bars are short of and your bank holds, so you can mail it to them: only what you don't keep for yourself, and only with the mailbox offer on. This character only.",
         function() return CharSetting("bankForAlts") ~= false end,
         function(v) SetCharSetting("bankForAlts", v and true or false) end)
+    y = AddCheck(page, y, "Take out materials for my bank character" .. CHARACTER_TAG,
+        "At the bank, also offers materials in your bank that none of your characters' bars use, to take out and mail to your bank character (chosen above). What you untick stays in the bank next time, and these aren't offered for putting away. Needs a bank character and the mailbox offer. This character only.",
+        function() return CharSetting("bankAltFromBank") == true end,
+        function(v) SetCharSetting("bankAltFromBank", v and true or false) end)
 
     -- Recipes -------------------------------------------------------------
     page, y = pages.recipes, -4

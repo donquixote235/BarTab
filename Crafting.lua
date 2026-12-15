@@ -5715,6 +5715,18 @@ function OfferBankWithdrawals(force)
     local okAlts, forAlts = pcall(FindBankAltWithdrawals)
     if mode == "off" and not force then okAlts, forAlts = true, {} end
     for _, entry in ipairs((okAlts and forAlts) or {}) do list[#list + 1] = entry end
+    -- What nobody needs, for your bank character.
+    local bankKept = BankAltKept()
+    local okBankAlt, forBankAlt = pcall(FindBankAltBankItems)
+    if mode == "off" and not force then okBankAlt, forBankAlt = true, {} end
+    for _, entry in ipairs((okBankAlt and forBankAlt) or {}) do
+        local taken = false
+        for _, other in ipairs(list) do
+            if other.itemID == entry.itemID then taken = true end
+        end
+        -- Unticked last time: left in the bank (and not asked about alone).
+        if not taken and not (mode == "auto" and bankKept[entry.itemID]) then list[#list + 1] = entry end
+    end
     -- What your other characters asked for, even with taking out turned off.
     local okAsk, asked = pcall(RequestBankWithdrawals)
     for _, entry in ipairs((okAsk and asked) or {}) do
@@ -5729,6 +5741,17 @@ function OfferBankWithdrawals(force)
         if not merged then list[#list + 1] = entry end
     end
     if mode == "off" and not force and #list == 0 then return end
+    -- Only bank-character items you've chosen to leave: don't ask.
+    if not force and #list > 0 then
+        local anyToAsk = false
+        for _, entry in ipairs(list) do
+            if not (entry.forBank and bankKept[entry.itemID]) then anyToAsk = true end
+        end
+        if not anyToAsk then
+            Safe("bank", OfferBankDeposits)()
+            return
+        end
+    end
     if #list == 0 then
         if force then Print("Your bank has nothing your bars are short of.") end
         Safe("bank", OfferBankDeposits)()
@@ -5745,7 +5768,8 @@ function OfferBankWithdrawals(force)
     local inBank = BankItemCounts()
     local rows = {}
     for _, entry in ipairs(list) do
-        rows[#rows + 1] = { entry = entry, count = entry.count, max = inBank[entry.itemID] or entry.count, checked = true,
+        rows[#rows + 1] = { entry = entry, count = entry.count, max = inBank[entry.itemID] or entry.count,
+            checked = not (entry.forBank and bankKept[entry.itemID]),
             label = entry.name .. (entry.forAlts and (" for " .. entry.forAlts) or ""),
             note = "bank has " .. (inBank[entry.itemID] or entry.count) }
     end
@@ -5759,6 +5783,9 @@ function OfferBankWithdrawals(force)
         rows = rows,
         onAccept = function(chosen) TakeOutMaterials(chosen) end,
         onDecline = function() Safe("bank", OfferBankDeposits)() end,
+        onUntick = function(entry, ticked)
+            if entry.forBank then bankKept[entry.itemID] = (not ticked) or nil end
+        end,
     })
 end
 
@@ -6071,6 +6098,15 @@ function OfferBankDeposits(force)
     if depositJob or bankJob or not bankWindowOpen then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local list = FindBankDeposits()
+    -- Going to your bank character instead (mailed at a mailbox).
+    if BankAltFromBankOn() then
+        local keepInBank = BankAltKept()
+        local rest = {}
+        for _, entry in ipairs(list) do
+            if keepInBank[entry.itemID] then rest[#rest + 1] = entry end
+        end
+        list = rest
+    end
     if #list == 0 then
         if force then Print("Nothing in your bags to put away: your bars use all your materials.") end
         return
@@ -6658,6 +6694,55 @@ function BankAltSends(sends)
                 name = entry.name, count = entry.count, max = entry.count, note = "for the bank" }
         end
     end
+    return list
+end
+
+-- At the bank (CharSetting("bankAltFromBank"), off by default): what your
+-- bank holds that nobody's bars use is offered to take out, to mail to your
+-- bank character. Unticked items stay in the bank next time:
+-- settings.bankAltKeep[character][itemID].
+function BankAltFromBankOn()
+    if CharSetting("bankAltFromBank") ~= true then return false end
+    if CharSetting("mailBankAlt") == false or (CharSetting("mailSend") or "ask") == "off" then return false end
+    local bankAlt = BankAltCharacter()
+    return bankAlt ~= nil and bankAlt ~= CharacterKey()
+end
+
+function BankAltKept()
+    settings.bankAltKeep = settings.bankAltKeep or {}
+    local key = CharacterKey()
+    settings.bankAltKeep[key] = settings.bankAltKeep[key] or {}
+    return settings.bankAltKeep[key]
+end
+
+-- { { name, itemID, count, forAlts, forBank = true } }
+function FindBankAltBankItems()
+    local list = {}
+    if not BankAltFromBankOn() then return list end
+    local bankAlt = BankAltCharacter()
+    local ids, names = MaterialsInUse()
+    local found = {}
+    for _, bag in ipairs(BankContainers()) do
+        for slot = 1, ContainerSlots(bag) do
+            local itemID, count = ContainerItem(bag, slot)
+            if itemID and not ids[itemID] then
+                if found[itemID] then
+                    found[itemID].count = found[itemID].count + count
+                elseif IsCraftingMaterial(itemID) then
+                    local name = GetItemNameByID(itemID)
+                    if name and not names[string.lower(name)]
+                        and not IsVendorMaterial({ itemID = itemID, name = name }) then
+                        found[itemID] = { name = name, itemID = itemID, count = count,
+                            forAlts = CharacterName(bankAlt) .. " (for the bank)", forBank = true }
+                        list[#list + 1] = found[itemID]
+                    else
+                        ids[itemID] = true
+                    end
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
     return list
 end
 
