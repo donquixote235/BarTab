@@ -5707,14 +5707,17 @@ function BankStep()
 end
 
 -- force: /bartab bank (asks even with the setting off).
-function OfferBankWithdrawals(force)
+-- kind (optional, from a bank button): just "mine" (your bars), "alts"
+-- (your other characters' needs and asks) or "bank" (for your bank character).
+function OfferBankWithdrawals(force, kind)
     local mode = settings.bankWithdraw or "ask"
     if bankJob or not bankWindowOpen then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local list = (mode ~= "off" or force) and FindBankWithdrawals() or {}
+    for _, entry in ipairs(list) do entry.kind = "mine" end
     local okAlts, forAlts = pcall(FindBankAltWithdrawals)
     if mode == "off" and not force then okAlts, forAlts = true, {} end
-    for _, entry in ipairs((okAlts and forAlts) or {}) do list[#list + 1] = entry end
+    for _, entry in ipairs((okAlts and forAlts) or {}) do entry.kind = "alts" list[#list + 1] = entry end
     -- What nobody needs, for your bank character.
     local bankKept = BankAltKept()
     local okBankAlt, forBankAlt = pcall(FindBankAltBankItems)
@@ -5725,6 +5728,7 @@ function OfferBankWithdrawals(force)
             if other.itemID == entry.itemID then taken = true end
         end
         -- Unticked last time: left in the bank (and not asked about alone).
+        entry.kind = "bank"
         if not taken and not (mode == "auto" and bankKept[entry.itemID]) then list[#list + 1] = entry end
     end
     -- What your other characters asked for, even with taking out turned off.
@@ -5738,7 +5742,14 @@ function OfferBankWithdrawals(force)
                 merged = true
             end
         end
-        if not merged then list[#list + 1] = entry end
+        if not merged then entry.kind = "alts" list[#list + 1] = entry end
+    end
+    if kind then
+        local only = {}
+        for _, entry in ipairs(list) do
+            if entry.kind == kind then only[#only + 1] = entry end
+        end
+        list = only
     end
     if mode == "off" and not force and #list == 0 then return end
     -- Only bank-character items you've chosen to leave: don't ask.
@@ -11004,17 +11015,20 @@ local function Forced(fn, ...)
     return result
 end
 
-function BankHasOffers()
-    if not bankWindowOpen or bankJob then return false end
-    return Forced(function()
-        if #FindBankWithdrawals() > 0 then return true end
+-- Which kinds you could take out now: { mine = true, alts = true, bank = true }.
+function BankOfferKinds()
+    local kinds = {}
+    if not bankWindowOpen or bankJob then return kinds end
+    Forced(function()
+        if #FindBankWithdrawals() > 0 then kinds.mine = true end
         local okAlts, alts = pcall(FindBankAltWithdrawals)
-        if okAlts and #alts > 0 then return true end
-        local okBank, forBank = pcall(FindBankAltBankItems)
-        if okBank and #forBank > 0 then return true end
+        if okAlts and #alts > 0 then kinds.alts = true end
         local okAsk, asked = pcall(RequestBankWithdrawals)
-        return okAsk and asked and #asked > 0 or false
+        if okAsk and asked and #asked > 0 then kinds.alts = true end
+        local okBank, forBank = pcall(FindBankAltBankItems)
+        if okBank and #forBank > 0 then kinds.bank = true end
     end)
+    return kinds
 end
 
 -- Which kinds of send you have now: { crafting = true, disenchant = true, bank = true }.
@@ -11027,44 +11041,63 @@ function MailOfferKinds()
     return kinds
 end
 
-local function PlaceButton(button, frame)
-    button:ClearAllPoints()
-    if frame and frame.IsShown and frame:IsShown() then
-        button:SetPoint("TOPLEFT", frame, "TOPRIGHT", 2, -30)
-    else
-        -- (A bag addon hides the game's own bank window.)
-        button:SetPoint("TOP", UIParent, "TOP", 0, -120)
+
+BANK_BUTTONS = {
+    { kind = "mine", text = "BarTab: my bars", title = "BarTab: take out for your bars",
+      tip = "What your bars are short of that your bank holds." },
+    { kind = "alts", text = "BarTab: for alts", title = "BarTab: take out for your other characters",
+      tip = "What your other characters' bars need, or they asked for, to mail them." },
+    { kind = "bank", text = "BarTab: bank char", title = "BarTab: take out for your bank character",
+      tip = "Materials in your bank that none of your characters' bars use, to mail to your bank character." },
+}
+bankButtons = {}
+
+-- A row of buttons under a window (or near the top of the screen when
+-- that window is hidden, as a bag addon does with the bank's).
+function UpdateButtonRow(specs, buttons, kinds, frame, open)
+    local previous
+    for _, spec in ipairs(specs) do
+        local button = buttons[spec.kind]
+        if kinds[spec.kind] then
+            if not button then
+                button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
+                button:SetSize(124, 22)
+                button:SetText(spec.text)
+                button:SetFrameStrata("HIGH")
+                button:SetScript("OnClick", function() Forced(open, true, spec.kind) end)
+                button:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                    GameTooltip:SetText(spec.title)
+                    GameTooltip:AddLine(spec.tip, 1, 1, 1, true)
+                    GameTooltip:AddLine("Opens even when this character's settings keep the window from opening by itself.", 0.7, 0.7, 0.7, true)
+                    GameTooltip:Show()
+                end)
+                button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                buttons[spec.kind] = button
+            end
+            button:ClearAllPoints()
+            if previous then
+                button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+            elseif frame and frame.IsShown and frame:IsShown() then
+                button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -2)
+            else
+                button:SetPoint("TOP", UIParent, "TOP", -128, -120)
+            end
+            button:Show()
+            previous = button
+        elseif button then
+            button:Hide()
+        end
     end
 end
 
 function UpdateBankButton()
-    local show = false
+    local kinds = {}
     if bankWindowOpen then
-        local ok, has = pcall(BankHasOffers)
-        show = ok and has
+        local ok, found = pcall(BankOfferKinds)
+        kinds = ok and found or {}
     end
-    if not show then
-        if bankOfferButton then bankOfferButton:Hide() end
-        return
-    end
-    if not bankOfferButton then
-        bankOfferButton = CreateFrame("Button", "BarTabBankButton", UIParent, "UIPanelButtonTemplate")
-        bankOfferButton:SetSize(130, 22)
-        bankOfferButton:SetText("BarTab: take out")
-        bankOfferButton:SetFrameStrata("HIGH")
-        bankOfferButton:SetScript("OnClick", function()
-            Forced(OfferBankWithdrawals, true)
-        end)
-        bankOfferButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText("BarTab: take out of the bank")
-            GameTooltip:AddLine("What your bars and your other characters need, and what goes to your bank character. Opens even when this character's settings keep the window from opening by itself.", 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        bankOfferButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    PlaceButton(bankOfferButton, _G.BankFrame)
-    bankOfferButton:Show()
+    UpdateButtonRow(BANK_BUTTONS, bankButtons, kinds, _G.BankFrame, OfferBankWithdrawals)
 end
 
 MAILBOX_BUTTONS = {
@@ -11084,43 +11117,7 @@ function UpdateMailButton()
         local ok, found = pcall(MailOfferKinds)
         kinds = ok and found or {}
     end
-    local mailFrame = _G.MailFrame
-    local previous
-    for _, spec in ipairs(MAILBOX_BUTTONS) do
-        local button = mailboxButtons[spec.kind]
-        if kinds[spec.kind] then
-            if not button then
-                button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
-                button:SetSize(124, 22)
-                button:SetText(spec.text)
-                button:SetFrameStrata("HIGH")
-                button:SetScript("OnClick", function()
-                    Forced(OfferMailSends, true, spec.kind)
-                end)
-                button:SetScript("OnEnter", function(self)
-                    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-                    GameTooltip:SetText(spec.title)
-                    GameTooltip:AddLine(spec.tip, 1, 1, 1, true)
-                    GameTooltip:AddLine("Opens even when this character's settings keep the window from opening by itself.", 0.7, 0.7, 0.7, true)
-                    GameTooltip:Show()
-                end)
-                button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-                mailboxButtons[spec.kind] = button
-            end
-            button:ClearAllPoints()
-            if previous then
-                button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-            elseif mailFrame and mailFrame.IsShown and mailFrame:IsShown() then
-                button:SetPoint("TOPLEFT", mailFrame, "BOTTOMLEFT", 0, -2)
-            else
-                button:SetPoint("TOP", UIParent, "TOP", -128, -120)
-            end
-            button:Show()
-            previous = button
-        elseif button then
-            button:Hide()
-        end
-    end
+    UpdateButtonRow(MAILBOX_BUTTONS, mailboxButtons, kinds, _G.MailFrame, OfferMailSends)
 end
 
 -- Checked when the bank or mailbox opens, and as your bags change there.
