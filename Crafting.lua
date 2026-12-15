@@ -5207,8 +5207,10 @@ end
 
 -- { { name, itemID, count, price (each), consumable } } in your bags.
 function FindVendorSales()
+    local okRecipes, recipes = pcall(UselessBoundRecipes)
+    recipes = okRecipes and recipes or {}
     local mine = settings.producers and settings.producers[CharacterKey()]
-    if not mine then return {} end
+    if not mine then return recipes end
     local ids, names = ItemsToKeep()
     local found, order = {}, {}
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
@@ -5235,6 +5237,9 @@ function FindVendorSales()
                 end
             end
         end
+    end
+    for _, entry in ipairs(recipes) do
+        if not found[entry.itemID] then order[#order + 1] = entry end
     end
     table.sort(order, function(a, b) return a.name < b.name end)
     return order
@@ -5582,6 +5587,12 @@ function FindBankAltWithdrawals()
                     end
                 end
             end
+        end
+    end
+    -- Recipe items in the bank another character can learn.
+    for itemID, use in pairs(BankRecipeItems()) do
+        if use and use ~= "me" and use ~= "held" and use ~= "nobody" then
+            Want({ itemID = itemID, name = GetItemNameByID(itemID), to = CharacterName(use) }, 1)
         end
     end
     for _, need in ipairs(shortfalls) do
@@ -6772,6 +6783,16 @@ function FindBankAltBankItems()
             end
         end
     end
+    for itemID, use in pairs(BankRecipeItems()) do
+        if use == "nobody" and not found[itemID] then
+            local name = GetItemNameByID(itemID)
+            if name then
+                found[itemID] = { name = name, itemID = itemID, count = BankItemCounts()[itemID] or 1,
+                    forAlts = CharacterName(bankAlt) .. " (for the bank; no one can learn it)", forBank = true }
+                list[#list + 1] = found[itemID]
+            end
+        end
+    end
     table.sort(list, function(a, b) return a.name < b.name end)
     return list
 end
@@ -6800,43 +6821,108 @@ local function RecipeItemSlots()
     return found
 end
 
-function RecipeItemSends(scan)
-    local list = {}
-    if not (C_Container and C_Container.GetContainerItemInfo) then return list end
+-- Who a recipe item (Pattern:, Plans:...) is for, from what BarTab saw of
+-- each character's professions: "me" (you could learn it), a character key
+-- (another of yours, same realm and faction, could learn it and holds no
+-- copy), "held" (one who could already has a copy), "nobody" (none of
+-- your characters can learn it), or nil (not a recipe item).
+function RecipeItemUse(itemID, itemName)
+    itemName = itemName or GetItemNameByID(itemID)
+    if not itemName then return nil end
+    local rest
+    for _, prefix in ipairs(RECIPE_ITEM_PREFIXES) do
+        rest = itemName:match("^" .. prefix .. ":%s*(.+)$")
+        if rest then break end
+    end
+    if not rest then return nil end
+    local wanted = string.lower(rest)
     local me = CharacterKey()
+    local mine = settings.recipeIndex and settings.recipeIndex[me] and settings.recipeIndex[me][wanted]
+    if mine and not CharacterKnowsRecipe(me, mine.recipeID, mine) then return "me" end
     local myRealm = me:match("%-(.*)$")
     local myFaction = UnitFactionGroup and UnitFactionGroup("player")
-    local mailable = RecipeItemSlots()
     local keys = {}
     for key in pairs(settings.recipeIndex or {}) do keys[#keys + 1] = key end
     table.sort(keys)
-    for itemID in pairs(mailable) do
-        local itemName = GetItemNameByID(itemID)
-        local rest
-        for _, prefix in ipairs(RECIPE_ITEM_PREFIXES) do
-            rest = itemName and itemName:match("^" .. prefix .. ":%s*(.+)$")
-            if rest then break end
+    local held = false
+    for _, key in ipairs(keys) do
+        local snapshot = settings.inventory and settings.inventory[key]
+        local skip = settings.altShopSkip and settings.altShopSkip[key]
+        local entry = settings.recipeIndex[key][wanted]
+        if key ~= me and key:match("%-(.*)$") == myRealm and snapshot and entry
+            and not (skip and skip.all)
+            and not (snapshot.faction and myFaction and snapshot.faction ~= myFaction)
+            and not CharacterKnowsRecipe(key, entry.recipeID, entry) then
+            local mailed = settings.mailed and settings.mailed[key]
+            if (mailed and mailed.items and mailed.items[itemID])
+                or (snapshot.bags or {})[itemID] or (snapshot.bank or {})[itemID] then
+                held = true
+            else
+                return key
+            end
         end
-        if rest then
-            local wanted = string.lower(rest)
-            -- Not if you could learn it yourself.
-            local mine = settings.recipeIndex[me] and settings.recipeIndex[me][wanted]
-            if not (mine and not CharacterKnowsRecipe(me, mine.recipeID, mine)) then
-                for _, key in ipairs(keys) do
-                    local snapshot = settings.inventory and settings.inventory[key]
-                    local skip = settings.altShopSkip and settings.altShopSkip[key]
-                    local entry = settings.recipeIndex[key][wanted]
-                    local mailed = settings.mailed and settings.mailed[key]
-                    if key ~= me and key:match("%-(.*)$") == myRealm and snapshot and entry
-                        and not (skip and skip.all)
-                        and not (snapshot.faction and myFaction and snapshot.faction ~= myFaction)
-                        and not CharacterKnowsRecipe(key, entry.recipeID, entry)
-                        and not (mailed and mailed.items and mailed.items[itemID])
-                        and not ((snapshot.bags or {})[itemID] or (snapshot.bank or {})[itemID]) then
-                        list[#list + 1] = { to = CharacterName(key), character = key, itemID = itemID,
-                            name = itemName, count = 1, note = "to learn" }
-                        break
-                    end
+    end
+    return held and "held" or "nobody"
+end
+
+-- Recipe items in your bags, mailable (not soulbound): to a character who
+-- can learn it, or, when none of yours can, to your bank character.
+function RecipeItemSends(scan)
+    local list = {}
+    if not (C_Container and C_Container.GetContainerItemInfo) then return list end
+    local bankAlt = BankAltCharacter()
+    local toBank = bankAlt and bankAlt ~= CharacterKey()
+        and (CharSetting("mailBankAlt") ~= false or offerForced)
+    for itemID in pairs(RecipeItemSlots()) do
+        local itemName = GetItemNameByID(itemID)
+        local use = RecipeItemUse(itemID, itemName)
+        if use == "nobody" then
+            if toBank then
+                list[#list + 1] = { to = CharacterName(bankAlt), character = bankAlt, itemID = itemID,
+                    name = itemName, count = CountWhere(itemID, false, false), note = "no one can learn it",
+                    kind = "bank" }
+            end
+        elseif use and use ~= "me" and use ~= "held" then
+            list[#list + 1] = { to = CharacterName(use), character = use, itemID = itemID,
+                name = itemName, count = 1, note = "to learn" }
+        end
+    end
+    return list
+end
+
+-- Recipe items in your bank (not soulbound): { itemID = use } as RecipeItemUse says.
+function BankRecipeItems()
+    local found = {}
+    if not (C_Container and C_Container.GetContainerItemInfo) then return found end
+    for _, bag in ipairs(BankContainers()) do
+        for slot = 1, ContainerSlots(bag) do
+            local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+            if ok and type(info) == "table" and info.itemID and not info.isBound and found[info.itemID] == nil then
+                local use = RecipeItemUse(info.itemID)
+                found[info.itemID] = use or false
+            end
+        end
+    end
+    return found
+end
+
+-- Soulbound recipe items in your bags that you can't learn (no such
+-- profession, or you know it already): only good for a vendor.
+function UselessBoundRecipes()
+    local list, seen = {}, {}
+    if not (C_Container and C_Container.GetContainerItemInfo) then return list end
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
+        for slot = 1, ContainerSlots(bag) do
+            local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+            local itemID = ok and type(info) == "table" and info.itemID
+            if itemID and info.isBound and not seen[itemID] then
+                seen[itemID] = true
+                local name = GetItemNameByID(itemID)
+                local use = RecipeItemUse(itemID, name)
+                local price = VendorSellPrice(itemID) or 0
+                if use and use ~= "me" and price > 0 then
+                    list[#list + 1] = { name = name, itemID = itemID, count = CountWhere(itemID, false, false),
+                        price = price, note = "soulbound recipe you can't learn" }
                 end
             end
         end
