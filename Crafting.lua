@@ -6662,7 +6662,7 @@ function DisenchantSends()
                         and name and not names[string.lower(name)] then
                         found[itemID] = { to = CharacterName(enchanter), character = enchanter, itemID = itemID,
                             name = name, count = info.stackCount or 1, max = info.stackCount or 1,
-                            note = "to disenchant" }
+                            note = "to disenchant", kind = "disenchant" }
                         list[#list + 1] = found[itemID]
                     else
                         ids[itemID] = true
@@ -6710,7 +6710,7 @@ function BankAltSends(sends)
     for _, entry in ipairs(FindBankDeposits()) do
         if not going[entry.itemID] and not kept[entry.itemID] then
             list[#list + 1] = { to = CharacterName(bankAlt), character = bankAlt, itemID = entry.itemID,
-                name = entry.name, count = entry.count, max = entry.count, note = "for the bank" }
+                name = entry.name, count = entry.count, max = entry.count, note = "for the bank", kind = "bank" }
         end
     end
     return list
@@ -8027,7 +8027,8 @@ altShopWatcher:SetScript("OnEvent", function(_, event)
 end)
 
 -- force: /bartab mail (asks even with the setting off).
-function OfferMailSends(force)
+function OfferMailSends(force, kind)
+    mailFilter = kind
     -- Late (a letter taken after the mailbox closed): nothing to offer.
     if not mailboxOpen then
         if force then Print("Open a mailbox first.") end
@@ -8050,7 +8051,7 @@ function OfferMailSends(force)
         mailJob = nil
     end
     if mailJob or (InCombatLockdown and InCombatLockdown()) then return end
-    local sends = FindMailSends(settings.mailAll)
+    local sends = FilterMailSends(FindMailSends(settings.mailAll), kind)
     if #sends == 0 then
         if force then Print("Nothing your other characters' bars need that you have spare.") end
         return
@@ -8151,7 +8152,23 @@ local function MailPromptRow(frame, index)
 end
 
 -- all: "Mail all I have of each" for this prompt (nil: the default setting).
+-- mailFilter: which sends a mailbox button asked for ("crafting",
+-- "disenchant" or "bank"), or nil for all of them.
+function MailSendKind(send)
+    return send.kind or "crafting"
+end
+
+function FilterMailSends(sends, kind)
+    if not kind then return sends end
+    local list = {}
+    for _, send in ipairs(sends) do
+        if MailSendKind(send) == kind then list[#list + 1] = send end
+    end
+    return list
+end
+
 function ShowMailPrompt(sends, all)
+    sends = FilterMailSends(sends, mailFilter)
     if all == nil then all = settings.mailAll and true or false end
     mailAllNow = all
     local frame = mailPrompt
@@ -11000,9 +11017,14 @@ function BankHasOffers()
     end)
 end
 
-function MailHasOffers()
-    if not mailboxOpen or mailJob then return false end
-    return Forced(function() return #FindMailSends(settings.mailAll) > 0 end)
+-- Which kinds of send you have now: { crafting = true, disenchant = true, bank = true }.
+function MailOfferKinds()
+    local kinds = {}
+    if not mailboxOpen or mailJob then return kinds end
+    Forced(function()
+        for _, send in ipairs(FindMailSends(settings.mailAll)) do kinds[MailSendKind(send)] = true end
+    end)
+    return kinds
 end
 
 local function PlaceButton(button, frame)
@@ -11045,34 +11067,60 @@ function UpdateBankButton()
     bankOfferButton:Show()
 end
 
+MAILBOX_BUTTONS = {
+    { kind = "crafting", text = "BarTab: crafting", title = "BarTab: mail for crafting",
+      tip = "What your other characters' bars need that you have spare, recipes they can learn, and what they asked for." },
+    { kind = "disenchant", text = "BarTab: disenchant", title = "BarTab: mail to your enchanter",
+      tip = "Gear you made, uncommon or better, that no bar uses, for your enchanter to disenchant." },
+    { kind = "bank", text = "BarTab: bank", title = "BarTab: mail to your bank character",
+      tip = "Crafting materials none of your characters' bars use, for your bank character." },
+}
+mailboxButtons = {}
+
+-- A button for each kind of send you have, in a row under the mailbox.
 function UpdateMailButton()
-    local show = false
+    local kinds = {}
     if mailboxOpen then
-        local ok, has = pcall(MailHasOffers)
-        show = ok and has
+        local ok, found = pcall(MailOfferKinds)
+        kinds = ok and found or {}
     end
-    if not show then
-        if mailboxButton then mailboxButton:Hide() end
-        return
+    local mailFrame = _G.MailFrame
+    local previous
+    for _, spec in ipairs(MAILBOX_BUTTONS) do
+        local button = mailboxButtons[spec.kind]
+        if kinds[spec.kind] then
+            if not button then
+                button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
+                button:SetSize(124, 22)
+                button:SetText(spec.text)
+                button:SetFrameStrata("HIGH")
+                button:SetScript("OnClick", function()
+                    Forced(OfferMailSends, true, spec.kind)
+                end)
+                button:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                    GameTooltip:SetText(spec.title)
+                    GameTooltip:AddLine(spec.tip, 1, 1, 1, true)
+                    GameTooltip:AddLine("Opens even when this character's settings keep the window from opening by itself.", 0.7, 0.7, 0.7, true)
+                    GameTooltip:Show()
+                end)
+                button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                mailboxButtons[spec.kind] = button
+            end
+            button:ClearAllPoints()
+            if previous then
+                button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+            elseif mailFrame and mailFrame.IsShown and mailFrame:IsShown() then
+                button:SetPoint("TOPLEFT", mailFrame, "BOTTOMLEFT", 0, -2)
+            else
+                button:SetPoint("TOP", UIParent, "TOP", -128, -120)
+            end
+            button:Show()
+            previous = button
+        elseif button then
+            button:Hide()
+        end
     end
-    if not mailboxButton then
-        mailboxButton = CreateFrame("Button", "BarTabMailButton", UIParent, "UIPanelButtonTemplate")
-        mailboxButton:SetSize(110, 22)
-        mailboxButton:SetText("BarTab: mail")
-        mailboxButton:SetFrameStrata("HIGH")
-        mailboxButton:SetScript("OnClick", function()
-            Forced(OfferMailSends, true)
-        end)
-        mailboxButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText("BarTab: mail your other characters")
-            GameTooltip:AddLine("What their bars need that you have spare, and anything for your enchanter or bank character. Opens even when this character's settings keep the window from opening by itself.", 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        mailboxButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    PlaceButton(mailboxButton, _G.MailFrame)
-    mailboxButton:Show()
 end
 
 -- Checked when the bank or mailbox opens, and as your bags change there.
