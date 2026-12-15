@@ -138,8 +138,7 @@ function SetSectionShown(section, shown)
 end
 
 function BuildConfigFrame()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabConfigFrame", UIParent,
-        "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabConfigFrame")
     if not ok or not frame then
         frame = CreateFrame("Frame", "BarTabConfigFrame", UIParent, "BackdropTemplate")
         frame:SetBackdrop({

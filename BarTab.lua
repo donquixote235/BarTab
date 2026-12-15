@@ -92,6 +92,20 @@ function Safe(where, fn)
     end
 end
 
+-- BarTab's windows: the game's standard frame, with a solid backing (the
+-- frame's own background lets what's behind show through), and brought to
+-- the front when clicked.
+function CreateBarTabWindow(name)
+    local frame = CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
+    local backing = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    backing:SetPoint("TOPLEFT", 2, -2)
+    backing:SetPoint("BOTTOMRIGHT", -2, 2)
+    backing:SetColorTexture(0.05, 0.05, 0.06, 0.96)
+    frame.barTabBacking = backing
+    if frame.SetToplevel then frame:SetToplevel(true) end
+    return frame
+end
+
 function CountOwned(itemID)
     if C_Item and C_Item.GetItemCount then
         -- Bags plus reagent bank (if the client has one), like crafting uses.
@@ -1833,7 +1847,7 @@ function ShowDropsWindow()
     local frame = dropsFrame
     if not frame then
         local ok
-        ok, frame = pcall(CreateFrame, "Frame", "BarTabDropsFrame", UIParent, "BasicFrameTemplateWithInset")
+        ok, frame = pcall(CreateBarTabWindow, "BarTabDropsFrame")
         if not ok then
             frame = CreateFrame("Frame", "BarTabDropsFrame", UIParent, "BackdropTemplate")
             frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",

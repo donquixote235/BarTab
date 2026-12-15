@@ -3071,8 +3071,7 @@ end
 -- The summary window: N recipes found; track them all (main or every
 -- ingredient), choose each, skip them all, or decide later.
 function CreateAppearanceSummary()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabAppearanceSummary", UIParent,
-        "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabAppearanceSummary")
     if not ok then
         frame = CreateFrame("Frame", "BarTabAppearanceSummary", UIParent, "BackdropTemplate")
         if frame.SetBackdrop then
@@ -3502,8 +3501,7 @@ function ApplyTrackOptions(entry, name)
 end
 
 function CreateAppearancePrompt()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabAppearanceFrame", UIParent,
-        "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabAppearanceFrame")
     if not ok then
         frame = CreateFrame("Frame", "BarTabAppearanceFrame", UIParent, "BackdropTemplate")
         if frame.SetBackdrop then
@@ -5889,7 +5887,7 @@ function ShowItemPrompt(spec)
     local frame = itemPrompt
     if not frame then
         local ok
-        ok, frame = pcall(CreateFrame, "Frame", "BarTabItemPrompt", UIParent, "BasicFrameTemplateWithInset")
+        ok, frame = pcall(CreateBarTabWindow, "BarTabItemPrompt")
         if not ok then
             frame = CreateFrame("Frame", "BarTabItemPrompt", UIParent, "BackdropTemplate")
             frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -8185,7 +8183,7 @@ function ShowMailPrompt(sends, all)
     local frame = mailPrompt
     if not frame then
         local ok
-        ok, frame = pcall(CreateFrame, "Frame", "BarTabMailPrompt", UIParent, "BasicFrameTemplateWithInset")
+        ok, frame = pcall(CreateBarTabWindow, "BarTabMailPrompt")
         if not ok then
             frame = CreateFrame("Frame", "BarTabMailPrompt", UIParent, "BackdropTemplate")
             frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -9606,7 +9604,7 @@ function ShowRestock()
     local frame = restockFrame
     if not frame then
         local ok
-        ok, frame = pcall(CreateFrame, "Frame", "BarTabRestockFrame", UIParent, "BasicFrameTemplateWithInset")
+        ok, frame = pcall(CreateBarTabWindow, "BarTabRestockFrame")
         if not ok then
             frame = CreateFrame("Frame", "BarTabRestockFrame", UIParent, "BackdropTemplate")
             frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -10247,7 +10245,7 @@ function ShowRequestWindow()
     local frame = requestFrame
     if not frame then
         local ok
-        ok, frame = pcall(CreateFrame, "Frame", "BarTabRequestFrame", UIParent, "BasicFrameTemplateWithInset")
+        ok, frame = pcall(CreateBarTabWindow, "BarTabRequestFrame")
         if not ok then
             frame = CreateFrame("Frame", "BarTabRequestFrame", UIParent, "BackdropTemplate")
             frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",

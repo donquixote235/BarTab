@@ -851,7 +851,7 @@ do
         local frame = BarTabDebugFrame
         if not frame then
             local ok
-            ok, frame = pcall(CreateFrame, "Frame", "BarTabDebugFrame", UIParent, "BasicFrameTemplateWithInset")
+            ok, frame = pcall(CreateBarTabWindow, "BarTabDebugFrame")
             if not ok then
                 frame = CreateFrame("Frame", "BarTabDebugFrame", UIParent, "BackdropTemplate")
                 frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",

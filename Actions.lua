@@ -744,7 +744,7 @@ function ShowPriorityWindow()
     local frame = priorityFrame
     if not frame then
         local ok
-        ok, frame = pcall(CreateFrame, "Frame", "BarTabPriorityFrame", UIParent, "BasicFrameTemplateWithInset")
+        ok, frame = pcall(CreateBarTabWindow, "BarTabPriorityFrame")
         if not ok then
             frame = CreateFrame("Frame", "BarTabPriorityFrame", UIParent, "BackdropTemplate")
             frame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -1540,8 +1540,7 @@ function SetTrackMode(frame, mode)
 end
 
 function CreateTrackDialog()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabTrackFrame", UIParent,
-        "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabTrackFrame")
     if not ok then
         frame = CreateFrame("Frame", "BarTabTrackFrame", UIParent, "BackdropTemplate")
         frame:SetBackdrop({
@@ -1829,8 +1828,7 @@ function ImportText(text)
 end
 
 function CreateShareWindow()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabShareFrame", UIParent,
-        "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabShareFrame")
     if not ok then
         frame = CreateFrame("Frame", "BarTabShareFrame", UIParent, "BackdropTemplate")
         frame:SetBackdrop({

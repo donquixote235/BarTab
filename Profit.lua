@@ -697,7 +697,7 @@ function ProfitRowClicked(row, button)
 end
 
 function CreateProfitWindow()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabProfitFrame", UIParent, "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabProfitFrame")
     if not ok then
         frame = CreateFrame("Frame", "BarTabProfitFrame", UIParent, "BackdropTemplate")
         if frame.SetBackdrop then

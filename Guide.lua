@@ -242,7 +242,7 @@ GUIDE_PAGES = {
 GUIDE_WIDTH, GUIDE_HEIGHT, GUIDE_NAV = 700, 500, 170
 
 function CreateGuideWindow()
-    local ok, frame = pcall(CreateFrame, "Frame", "BarTabGuideFrame", UIParent, "BasicFrameTemplateWithInset")
+    local ok, frame = pcall(CreateBarTabWindow, "BarTabGuideFrame")
     if not ok or not frame then
         frame = CreateFrame("Frame", "BarTabGuideFrame", UIParent, "BackdropTemplate")
         if frame.SetBackdrop then
