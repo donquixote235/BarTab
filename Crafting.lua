@@ -11052,9 +11052,25 @@ BANK_BUTTONS = {
 }
 bankButtons = {}
 
+-- Whether a window can really be seen: shown, not faded out and on the
+-- screen (a bag addon can keep the bank's open but invisible).
+function WindowVisible(frame)
+    if not (frame and frame.IsVisible and frame:IsVisible()) then return false end
+    if frame.GetEffectiveAlpha and frame:GetEffectiveAlpha() < 0.1 then return false end
+    local left, top = frame.GetLeft and frame:GetLeft(), frame.GetTop and frame:GetTop()
+    if not left or not top then return false end
+    local width = frame.GetWidth and frame:GetWidth() or 0
+    if width * (frame.GetEffectiveScale and frame:GetEffectiveScale() or 1) < 50 then return false end
+    local screenWidth = UIParent and UIParent.GetWidth and UIParent:GetWidth() or 0
+    if screenWidth > 0 and (left > screenWidth or left + width < 0 or top < 0) then return false end
+    return true
+end
+
 -- A row of buttons under a window (or near the top of the screen when
--- that window is hidden, as a bag addon does with the bank's).
-function UpdateButtonRow(specs, buttons, kinds, frame, open)
+-- that window can't be seen, as a bag addon does with the bank's). Drag
+-- the row to move it; where you put it is kept:
+-- settings.buttonRows[rowKey] = { point, x, y }.
+function UpdateButtonRow(specs, buttons, kinds, frame, open, rowKey)
     local previous
     for _, spec in ipairs(specs) do
         local button = buttons[spec.kind]
@@ -11070,20 +11086,44 @@ function UpdateButtonRow(specs, buttons, kinds, frame, open)
                     GameTooltip:SetText(spec.title)
                     GameTooltip:AddLine(spec.tip, 1, 1, 1, true)
                     GameTooltip:AddLine("Opens even when this character's settings keep the window from opening by itself.", 0.7, 0.7, 0.7, true)
+                    GameTooltip:AddLine("Drag to move these buttons.", 0.7, 0.7, 0.7)
                     GameTooltip:Show()
                 end)
                 button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                -- Dragging any button moves the row (by its first button).
+                button:SetMovable(true)
+                button:RegisterForDrag("LeftButton")
+                button:SetScript("OnDragStart", function()
+                    local first = buttons.first
+                    if first then first:StartMoving() end
+                end)
+                button:SetScript("OnDragStop", function()
+                    local first = buttons.first
+                    if not first then return end
+                    first:StopMovingOrSizing()
+                    -- Kept as the top-left corner on the screen.
+                    local left, top = first:GetLeft(), first:GetTop()
+                    if left and top then
+                        settings.buttonRows = settings.buttonRows or {}
+                        settings.buttonRows[rowKey] = { point = "TOPLEFT", x = left, y = top - UIParent:GetHeight() }
+                    end
+                    UpdateButtonRow(specs, buttons, kinds, frame, open, rowKey)
+                end)
                 buttons[spec.kind] = button
             end
             button:ClearAllPoints()
+            local saved = settings.buttonRows and rowKey and settings.buttonRows[rowKey]
             if previous then
                 button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-            elseif frame and frame.IsShown and frame:IsShown() then
+            elseif saved then
+                button:SetPoint(saved.point or "CENTER", UIParent, saved.point or "CENTER", saved.x or 0, saved.y or 0)
+            elseif WindowVisible(frame) then
                 -- Below the window's tabs (Inbox / Send Mail hang under it).
                 button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 8, -32)
             else
                 button:SetPoint("TOP", UIParent, "TOP", -128, -120)
             end
+            if not previous then buttons.first = button end
             button:Show()
             previous = button
         elseif button then
@@ -11098,7 +11138,7 @@ function UpdateBankButton()
         local ok, found = pcall(BankOfferKinds)
         kinds = ok and found or {}
     end
-    UpdateButtonRow(BANK_BUTTONS, bankButtons, kinds, _G.BankFrame, OfferBankWithdrawals)
+    UpdateButtonRow(BANK_BUTTONS, bankButtons, kinds, _G.BankFrame, OfferBankWithdrawals, "bank")
 end
 
 MAILBOX_BUTTONS = {
@@ -11118,7 +11158,7 @@ function UpdateMailButton()
         local ok, found = pcall(MailOfferKinds)
         kinds = ok and found or {}
     end
-    UpdateButtonRow(MAILBOX_BUTTONS, mailboxButtons, kinds, _G.MailFrame, OfferMailSends)
+    UpdateButtonRow(MAILBOX_BUTTONS, mailboxButtons, kinds, _G.MailFrame, OfferMailSends, "mail")
 end
 
 -- Checked when the bank or mailbox opens, and as your bags change there.
