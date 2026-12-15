@@ -5541,7 +5541,7 @@ end
 -- (as at a mailbox: only what you don't keep yourself, characters you shop
 -- for, nothing you've skipped). { { name, itemID, count, forAlts = "Ein" } }
 function FindBankAltWithdrawals()
-    if CharSetting("bankForAlts") == false or (CharSetting("mailSend") or "ask") == "off" then return {} end
+    if not offerForced and (CharSetting("bankForAlts") == false or (CharSetting("mailSend") or "ask") == "off") then return {} end
     local scan = ScanBags()
     local keep = MyKeepCounts(scan)
     local bank = {}
@@ -6639,7 +6639,7 @@ end
 
 function DisenchantSends()
     local list = {}
-    if CharSetting("mailDisenchant") == false then return list end
+    if CharSetting("mailDisenchant") == false and not offerForced then return list end
     local enchanter = EnchanterCharacter()
     local me = CharacterKey()
     if not enchanter or enchanter == me then return list end
@@ -6701,7 +6701,7 @@ end
 -- sends: what's already going out, so nothing is offered twice.
 function BankAltSends(sends)
     local list = {}
-    if CharSetting("mailBankAlt") == false then return list end
+    if CharSetting("mailBankAlt") == false and not offerForced then return list end
     local bankAlt = BankAltCharacter()
     if not bankAlt or bankAlt == CharacterKey() then return list end
     local going = {}
@@ -6721,8 +6721,10 @@ end
 -- bank character. Unticked items stay in the bank next time:
 -- settings.bankAltKeep[character][itemID].
 function BankAltFromBankOn()
-    if CharSetting("bankAltFromBank") ~= true then return false end
-    if CharSetting("mailBankAlt") == false or (CharSetting("mailSend") or "ask") == "off" then return false end
+    if not offerForced then
+        if CharSetting("bankAltFromBank") ~= true then return false end
+        if CharSetting("mailBankAlt") == false or (CharSetting("mailSend") or "ask") == "off" then return false end
+    end
     local bankAlt = BankAltCharacter()
     return bankAlt ~= nil and bankAlt ~= CharacterKey()
 end
@@ -10965,5 +10967,144 @@ cooldownWatcher:SetScript("OnEvent", function(_, event, unit, _, spellID)
             end)
         end
         C_Timer.After(1, function() Safe("cooldowns", ScanItemCooldowns)() end)
+    end
+end)
+
+-- BarTab buttons at the bank and the mailbox ------------------------------------
+-- A button beside the bank ("BarTab: take out") and the mailbox ("BarTab:
+-- mail") opens BarTab's window there even when this character's settings
+-- keep it from opening by itself (offers off, "also take out for my other
+-- characters" off...) or you closed it. Shown only while there's something
+-- to take out or mail. offerForced: those per-character switches are passed
+-- over while it looks.
+offerForced = nil
+
+local function Forced(fn, ...)
+    offerForced = true
+    local ok, result = pcall(fn, ...)
+    offerForced = nil
+    if not ok then error(result) end
+    return result
+end
+
+function BankHasOffers()
+    if not bankWindowOpen or bankJob then return false end
+    return Forced(function()
+        if #FindBankWithdrawals() > 0 then return true end
+        local okAlts, alts = pcall(FindBankAltWithdrawals)
+        if okAlts and #alts > 0 then return true end
+        local okBank, forBank = pcall(FindBankAltBankItems)
+        if okBank and #forBank > 0 then return true end
+        local okAsk, asked = pcall(RequestBankWithdrawals)
+        return okAsk and asked and #asked > 0 or false
+    end)
+end
+
+function MailHasOffers()
+    if not mailboxOpen or mailJob then return false end
+    return Forced(function() return #FindMailSends(settings.mailAll) > 0 end)
+end
+
+local function PlaceButton(button, frame)
+    button:ClearAllPoints()
+    if frame and frame.IsShown and frame:IsShown() then
+        button:SetPoint("TOPLEFT", frame, "TOPRIGHT", 2, -30)
+    else
+        -- (A bag addon hides the game's own bank window.)
+        button:SetPoint("TOP", UIParent, "TOP", 0, -120)
+    end
+end
+
+function UpdateBankButton()
+    local show = false
+    if bankWindowOpen then
+        local ok, has = pcall(BankHasOffers)
+        show = ok and has
+    end
+    if not show then
+        if bankOfferButton then bankOfferButton:Hide() end
+        return
+    end
+    if not bankOfferButton then
+        bankOfferButton = CreateFrame("Button", "BarTabBankButton", UIParent, "UIPanelButtonTemplate")
+        bankOfferButton:SetSize(130, 22)
+        bankOfferButton:SetText("BarTab: take out")
+        bankOfferButton:SetFrameStrata("HIGH")
+        bankOfferButton:SetScript("OnClick", function()
+            Forced(OfferBankWithdrawals, true)
+        end)
+        bankOfferButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("BarTab: take out of the bank")
+            GameTooltip:AddLine("What your bars and your other characters need, and what goes to your bank character. Opens even when this character's settings keep the window from opening by itself.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        bankOfferButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    PlaceButton(bankOfferButton, _G.BankFrame)
+    bankOfferButton:Show()
+end
+
+function UpdateMailButton()
+    local show = false
+    if mailboxOpen then
+        local ok, has = pcall(MailHasOffers)
+        show = ok and has
+    end
+    if not show then
+        if mailboxButton then mailboxButton:Hide() end
+        return
+    end
+    if not mailboxButton then
+        mailboxButton = CreateFrame("Button", "BarTabMailButton", UIParent, "UIPanelButtonTemplate")
+        mailboxButton:SetSize(110, 22)
+        mailboxButton:SetText("BarTab: mail")
+        mailboxButton:SetFrameStrata("HIGH")
+        mailboxButton:SetScript("OnClick", function()
+            Forced(OfferMailSends, true)
+        end)
+        mailboxButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText("BarTab: mail your other characters")
+            GameTooltip:AddLine("What their bars need that you have spare, and anything for your enchanter or bank character. Opens even when this character's settings keep the window from opening by itself.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        mailboxButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    PlaceButton(mailboxButton, _G.MailFrame)
+    mailboxButton:Show()
+end
+
+-- Checked when the bank or mailbox opens, and as your bags change there.
+local buttonCheckPending
+local function QueueButtonCheck(delay)
+    if buttonCheckPending then return end
+    buttonCheckPending = true
+    C_Timer.After(delay or 0.5, function()
+        buttonCheckPending = nil
+        Safe("bank button", UpdateBankButton)()
+        Safe("mail button", UpdateMailButton)()
+    end)
+end
+
+buttonWatcher = CreateFrame("Frame")
+for _, buttonEvent in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED",
+    "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
+    pcall(buttonWatcher.RegisterEvent, buttonWatcher, buttonEvent)
+end
+buttonWatcher:SetScript("OnEvent", function(_, event)
+    if event == "BANKFRAME_CLOSED" or event == "MAIL_CLOSED" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        -- (The closing itself is handled by the bank and mail watchers.)
+        C_Timer.After(0, function()
+            Safe("bank button", UpdateBankButton)()
+            Safe("mail button", UpdateMailButton)()
+        end)
+        return
+    end
+    if event == "BANKFRAME_OPENED" or event == "MAIL_SHOW" then
+        -- The bank's contents and your inbox take a moment.
+        QueueButtonCheck(1)
+    elseif bankWindowOpen or mailboxOpen then
+        QueueButtonCheck(0.5)
     end
 end)
