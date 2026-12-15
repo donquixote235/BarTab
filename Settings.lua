@@ -773,6 +773,28 @@ function BuildConfigFrame()
     end)
     y = y - 30
 
+    y = AddCheck(page, y, "Send unused materials to my bank character" .. CHARACTER_TAG,
+        "The mail prompt also offers crafting materials (ore, herbs, cloth, leather, parts) that none of your characters' bars use, to the character you choose below. Anything a character needs goes to them instead. This character only.",
+        function() return CharSetting("mailBankAlt") ~= false end,
+        function(v) SetCharSetting("mailBankAlt", v and true or false) end)
+    local bankAltButton = AddButton(page, 24, y, 350, "",
+        "Which character keeps your spare materials (same realm and faction). Click to switch. Nobody: nothing is sent.",
+        function()
+            local choices = { false }
+            for _, key in ipairs(RealmCharacters()) do choices[#choices + 1] = key end
+            local current, index = settings.bankAlt or false, 1
+            for i, choice in ipairs(choices) do
+                if choice == current then index = i end
+            end
+            settings.bankAlt = choices[index % #choices + 1] or nil
+            RefreshConfig()
+        end)
+    table.insert(configRefreshers, function()
+        local choice = BankAltCharacter()
+        bankAltButton:SetText("Bank character: " .. (choice and CharacterName(choice) or "nobody"))
+    end)
+    y = y - 30
+
     y = AddHeading(page, y - 6, "Craft requests")
     y = AddCheck(page, y, "Add bars for crafts my other characters ask for" .. CHARACTER_TAG,
         "When another character asks this one to craft something (/bartab request), add bars for it, marked with who asked, removed once it's made. Off: just a note at login and the request window. Either way, what you make is offered in the mail window. This character only.",

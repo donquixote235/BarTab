@@ -6510,6 +6510,9 @@ function FindMailSends(allSpare)
     -- Crafted greens for your enchanter to disenchant.
     local okDE, deSends = pcall(DisenchantSends)
     for _, send in ipairs((okDE and deSends) or {}) do sends[#sends + 1] = send end
+    -- Materials nobody's bars use, for your bank character.
+    local okBank, bankSends = pcall(BankAltSends, sends)
+    for _, send in ipairs((okBank and bankSends) or {}) do sends[#sends + 1] = send end
     -- What your other characters asked for (/bartab ask): even what your own
     -- bars would keep. Merged with a send of the same item to them.
     local okAsk, askSends = pcall(RequestSends, scan)
@@ -6611,6 +6614,48 @@ function DisenchantSends()
                     end
                 end
             end
+        end
+    end
+    return list
+end
+
+-- Your bank character ------------------------------------------------------------
+-- settings.bankAlt: a character key (same realm and faction), or nil. At a
+-- mailbox, crafting materials (ore, herbs, cloth, leather, parts) that none
+-- of your characters' bars use go to them, like putting them away at the bank.
+-- What any character needs stays out: those go to that character instead.
+-- CharSetting("mailBankAlt") ~= false: this character sends them.
+
+-- Your characters on this realm and faction, this one included, sorted.
+function RealmCharacters()
+    local list = OtherCharacters()
+    list[#list + 1] = CharacterKey()
+    table.sort(list)
+    return list
+end
+
+function BankAltCharacter()
+    local choice = settings.bankAlt
+    if not choice then return nil end
+    for _, key in ipairs(RealmCharacters()) do
+        if key == choice then return key end
+    end
+    return nil
+end
+
+-- sends: what's already going out, so nothing is offered twice.
+function BankAltSends(sends)
+    local list = {}
+    if CharSetting("mailBankAlt") == false then return list end
+    local bankAlt = BankAltCharacter()
+    if not bankAlt or bankAlt == CharacterKey() then return list end
+    local going = {}
+    for _, send in ipairs(sends or {}) do going[send.itemID] = true end
+    local kept = DepositKept()
+    for _, entry in ipairs(FindBankDeposits()) do
+        if not going[entry.itemID] and not kept[entry.itemID] then
+            list[#list + 1] = { to = CharacterName(bankAlt), character = bankAlt, itemID = entry.itemID,
+                name = entry.name, count = entry.count, max = entry.count, note = "for the bank" }
         end
     end
     return list

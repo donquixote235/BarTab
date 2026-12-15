@@ -2,6 +2,7 @@
 
 ## 1.60.1.27
 
+- A bank character: choose one in Settings > Characters ("Bank character: ..."), and the mail prompt also offers them the crafting materials (ore, herbs, cloth, leather, parts) none of your characters' bars use, marked "for the bank". Anything a character needs still goes to that character, and what you untick stays with you next time. "Send unused materials to my bank character" turns it off for one character.
 - Profession cooldowns: BarTab notes Mooncloth, transmutes and the Salt Shaker on each character (when the profession loads, after you make or use one, and at login). At login, one line says what's ready on any character ("Cooldowns ready: Mooncloth (you) and Transmute: Arcanite (Vespera)"), and in the session a line and a soft sound say when one of yours is ready again. `/bartab cooldowns` lists them all with the time left. "Profession cooldown notes" on the Features tab turns the notes off.
 - Your craft key also makes what your other characters need that this character can make (Copper Bar for Ein), once your own bars have nothing ready.
 - At the bank, the take-out offer includes materials to make what your other characters need, when this character can make it (ore to smelt Copper Bar for Ein), for what you can't send as it is.
