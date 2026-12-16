@@ -564,19 +564,16 @@ ShowItemMenu = function(owner, itemKey, fromRecipeBar)
         if focusEntry then entries[#entries + 1] = focusEntry end
     end
 
-    -- Only when the recipe selected in the profession window uses this
-    -- material and isn't already this bar's recipe.
+    -- A plain material bar (no recipe) can be given to the recipe selected
+    -- in the profession window, when that recipe uses it. (A recipe's bars
+    -- stay together: no reassigning or unassigning one of them.)
     local selectedRecipeID = GetSelectedRecipeID()
-    if selectedRecipeID and not item.container
-        and selectedRecipeID ~= item.recipeID
+    if selectedRecipeID and not item.container and not item.recipeID and not item.virtual and not item.altNeed
         and GetReagentQuantity(selectedRecipeID, item.name) then
         more[#more + 1] = {
             "Assign to " .. (GetRecipeName(selectedRecipeID) or "the selected recipe"),
             function() AssignRecipe(itemKey, selectedRecipeID) end,
         }
-    end
-    if item.recipeID then
-        more[#more + 1] = { "Unassign", function() UnassignRecipe(itemKey) end }
     end
     if IsShareable(item) then
         more[#more + 1] = { "Share this bar", function()

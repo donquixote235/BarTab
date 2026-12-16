@@ -2,6 +2,7 @@
 
 ## 1.60.1.27
 
+- A recipe's bars stay together: "Assign to (the selected recipe)" and "Unassign" are gone from their right-click menu (they split a recipe apart). A plain material bar, with no recipe, can still be assigned to the recipe selected in your profession window. (`/bartab unassign <name>` still works.)
 - Fixed: after taking materials out of the bank (for your bank character, your other characters or your bars), the put-away window could offer to put the same things straight back. What you took out at this visit is left out of it.
 - New-appearance, favorite and trainer-recipe offers track the whole recipe too (every ingredient but vendor-bought ones). The one-recipe window just asks whether to track it; the summary window's choices are Track them all, One by one, Skip all and Later (no more ALL INGREDIENTS checkbox). The appearance setting is now "Ask about each recipe" or "Track them straight away"; "main ingredient only" counts as straight away.
 - Fixed: Move to Inactive (and Move to Active) on a recipe moved only one of its ingredient bars, so the recipe showed in both Active and Inactive. The whole recipe moves now.
