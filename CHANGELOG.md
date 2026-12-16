@@ -2,6 +2,7 @@
 
 ## 1.60.1.27
 
+- Fixed: Move to Inactive (and Move to Active) on a recipe moved only one of its ingredient bars, so the recipe showed in both Active and Inactive. The whole recipe moves now.
 - Tracking a recipe tracks the whole recipe: every ingredient but the vendor-bought ones, for one craft, straight away, from the BarTab button ("Track this recipe", replacing Track all ingredients and Track one ingredient), the Track in BarTab checkbox and the recipe list's right-click menu. "Track with settings..." and "Make until I reach..." no longer ask which ingredients; they set up crafts and rules for the whole recipe.
 - "Watch just one ingredient" (a recipe bar's right-click menu, replacing Focus on) shows just that ingredient on the bar ("Heavy Leather 3 / 4"), for the rare drop you're waiting on. The others still count toward what you can craft, and for shopping, mailing and the bank.
 - Fixed: the Track in BarTab checkbox's tooltip said it opened the Track with settings window; it tracks the recipe straight away (and now does in every bar layout).

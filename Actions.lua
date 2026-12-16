@@ -194,16 +194,28 @@ function UnassignRecipe(key)
     Print("Unassigned the recipe from " .. item.name .. " (was " .. label .. ").")
 end
 
+-- A recipe moves as a whole: all of its bars (each ingredient's, and a
+-- "Make until I have..." bar), so it's never half Active, half Inactive.
 function SetItemActive(key, active)
     local item = trackedItems[key]
     if not item then return end
 
-    item.inactive = (not active) or nil
+    local name = item.name
+    if item.recipeID and not item.container and not item.virtual and not item.altNeed then
+        for _, other in pairs(trackedItems) do
+            if other.recipeID == item.recipeID and not other.container and not other.virtual and not other.altNeed then
+                other.inactive = (not active) or nil
+            end
+        end
+        name = GetRecipeName(item.recipeID) or DisplayName(item)
+    else
+        item.inactive = (not active) or nil
+    end
     UpdateBars()
     if active then
-        Print("Moved " .. item.name .. " back to active.")
+        Print("Moved " .. name .. " back to active.")
     else
-        Print("Moved " .. item.name .. " to Inactive.")
+        Print("Moved " .. name .. " to Inactive.")
     end
 end
 
