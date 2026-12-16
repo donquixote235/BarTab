@@ -54,9 +54,9 @@ A section only appears when it has something to show.
   (configurable).
 - A BarTab button on the profession window's recipe panel (with a check mark
   while the selected recipe has bars). Its menu:
-  - Track all ingredients, Track one ingredient (a submenu), or "Track with
-    settings..." to pick the ingredients and set the recipe up (crafts,
-    After crafting, Stop tracking, Count down) in one window.
+  - Track this recipe (every ingredient but vendor-bought ones, one craft),
+    or "Track with settings..." to set it up (crafts, After crafting, Stop
+    tracking, Count down) in one window.
   - Make until I have... and Make until I reach a skill level....
   - Its bars (once the recipe has some): Crafts, Rules (After crafting, Stop
     tracking, Count down as you craft) for all of its bars at once, and
@@ -64,7 +64,7 @@ A section only appears when it has something to show.
   - More: What to craft next..., the profit calculator and recently removed bars.
 - Tracked recipes have a check mark beside them in the profession window's
   recipe list (on/off in settings).
-- "Focus on" (right-click) shows just one ingredient of a recipe.
+- "Watch just one ingredient" (right-click) shows just that ingredient on a recipe's bar; the rest still count for crafting.
 - Hovering an item you track anywhere adds a line per bar, e.g. "BarTab: 4/5 for Hillman's Cloak" (on/off in settings). Hovering an ore vein or herb in the world does the same for what it drops (a Copper Vein: Copper Ore, Rough Stone and its gems), with each drop's chance and about how many more nodes you need: published WoW Forever rates at first, then your own once you've gathered enough. Or it says none of your bars need it. Creatures you've looted show the same, from what they've dropped for you. `/bartab cooldowns` lists profession cooldowns (Mooncloth, transmutes, Salt Shaker) on all your characters; a login line says which are ready. Fishing is counted by zone and subzone (grouped under the zone in `/bartab drops`), and by pool if you hovered one before casting; each fish is marked freshwater or saltwater. A bar's tooltip lists where its material drops, best first; `/bartab drops` shows everything counted (tabs by category, a search box, one character or all), with Reset buttons for each source and item; click a heading to fold it, or tick Collapse all.
 - At the auction house, a BarTab tab on the right edge opens a list of what your bars are short of, with a Search button for each (on/off in settings). Inactive bars are left out unless you tick "Include Inactive bars in the list".
 - At a vendor that sells materials your Crafting bars are short of, BarTab offers to buy them (or buys them automatically, or does nothing: Vendors in settings). It never spends more than your per-visit limit (1g by default). Untick "Buy materials at vendors" (right-click a bar, Rules) to leave that recipe out.
@@ -78,7 +78,7 @@ A section only appears when it has something to show.
 - Bag space warnings: a chat message when your bags get down to 2 free slots and when they're full; a crafting bar with no room for what it makes says so instead of trying.
 - Profit calculator (`/bartab profit`): what each of the open profession's recipes earns sold to a vendor or at auction (after the cut), counting your materials and missing ones your way; sort by profit per craft, per hour, or in total. What to craft next (`/bartab next`): the same list ranked by what a skill point costs, or takes.
 - Training reminders: when a profession reaches its limit (75, 150, 225) and needs the next rank, and when recipes you saw at a trainer come within reach.
-- Optional: the profession window's "Track Recipe" checkbox opens BarTab's Track with settings window instead of the game's own tracking.
+- Optional: the profession window's "Track Recipe" checkbox tracks the recipe in BarTab instead of the game's own tracking.
 - "Rules > After crafting" (right-click) can move a recipe's bar to Inactive or untrack it once you've crafted the recipe.
 - "Rules > Count down as you craft" (right-click, or a default in settings; off unless you turn it on): each craft takes one craft's worth off the recipe's bars, so 8/32 Bolt of Linen Cloth for 8 Red Linen Bags becomes 4/28 after one craft rather than 4/32. When the count runs out, the After crafting rule applies; with "keep the bar" they move to Inactive at full size, ready for next time.
 - "Make until I reach..." (same button) sets a recipe up to craft until your skill reaches a level: pick which ingredients to track, sized at one craft per skill point still needed, with "Stop tracking at skill" at that level. The bars shrink only when a craft gives you a skill point ("Count down as you skill up" on the right-click menu), and running out of materials partway leaves them in place. Click a bar to craft; the batch stops and the bars clear when you get there.

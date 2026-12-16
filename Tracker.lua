@@ -734,7 +734,7 @@ function RecipeMakeableUnits(item)
     end
     for _, row in ipairs((RecipeBarRows(item))) do
         local short = row.goal - math.min(row.count, row.goal)
-        if not row.vendor and short > 0 then
+        if not row.vendor and not row.unwatched and short > 0 then
             units = units + MakeableOf(ids[string.lower(row.name)], row.name, short, profession)
         end
     end

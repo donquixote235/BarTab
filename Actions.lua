@@ -347,18 +347,18 @@ function RecipeFocusMenuEntry(recipeID, recipeName)
         Print(recipeName .. ": " .. label .. ".")
     end
     local choices = {
-        { "All ingredients", function() setFocus(nil, "showing all ingredients") end,
+        { "All ingredients", function() setFocus(nil, "watching all ingredients") end,
           selected = current == nil },
     }
     for _, bar in ipairs(bars) do
         local key = string.lower(bar.name)
         choices[#choices + 1] = {
             bar.name,
-            function() setFocus(key, "focusing on " .. bar.name) end,
+            function() setFocus(key, "watching just " .. bar.name .. " (the rest still count for crafting)") end,
             selected = current == key,
         }
     end
-    return { "Focus on", choices = choices }
+    return { "Watch just one ingredient", choices = choices }
 end
 
 -- fromRecipeBar: opened from a recipe bar (one bar for the whole recipe), so
@@ -1203,27 +1203,11 @@ function ShowProfessionMenu(owner)
         return
     end
 
-    -- Tracking all ingredients first; single ones in a submenu.
     local track, bars, more = {}, {}, {}
-    local single = {}
-    for _, reagent in ipairs(reagents) do
-        local tracked = trackedItems[RecipeKey(reagent.name, recipeID)] ~= nil
-        single[#single + 1] = {
-            reagent.name .. " (" .. reagent.need .. " per craft)" .. (tracked and "  - tracked" or ""),
-            function() AssignMaterial(reagent.name, recipeID) end,
-        }
-    end
-    if #reagents > 1 then
-        track[#track + 1] = { "Track all ingredients", function()
-            for _, reagent in ipairs(reagents) do
-                AssignMaterial(reagent.name, recipeID)
-            end
-        end }
-        track[#track + 1] = { "Track one ingredient", submenu = single }
-    else
-        single[1][1] = "Track " .. single[1][1]
-        track[#track + 1] = single[1]
-    end
+    -- The whole recipe (right-click its bar to watch just one ingredient).
+    track[#track + 1] = { IsTrackedRecipe(recipeID) and "Track this recipe (tracked)" or "Track this recipe", function()
+        Safe("track recipe", TrackRecipeQuick)(recipeID)
+    end }
     track[#track + 1] = { "Track with settings...", function()
         TrackWithOptions(recipeID)
     end }
@@ -1366,9 +1350,7 @@ do
                         UntrackRecipe(recipeID)
                         Print("Stopped tracking " .. name .. ".")
                     else
-                        -- The "Track with settings" window (ingredients,
-                        -- crafts and rules), or straight away for a
-                        -- profession shown one bar per recipe.
+                        -- The whole recipe, straight away.
                         TrackRecipeQuick(recipeID)
                     end
                     box:SetChecked(IsTrackedRecipe(recipeID))
@@ -1377,7 +1359,7 @@ do
             cover:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText("Track in BarTab")
-                GameTooltip:AddLine("Opens BarTab's Track with settings window for this recipe, or untracks its bars if it has some. Change this in BarTab's settings (Recipes tab).", 1, 1, 1, true)
+                GameTooltip:AddLine("Tracks this recipe in BarTab (all its ingredients, one craft), or untracks it if it has bars. For crafts and rules, right-click its bar or use the BarTab button's Track with settings. Change this in BarTab's settings (Recipes tab).", 1, 1, 1, true)
                 GameTooltip:Show()
             end)
             cover:SetScript("OnLeave", function() GameTooltip:Hide() end)

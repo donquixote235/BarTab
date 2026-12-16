@@ -82,7 +82,7 @@ GUIDE_PAGES = {
             .. H("New in 1.60.1.8") .. "\n\n"
             .. B .. "This guide (" .. C("/bartab guide") .. "), with a section for each part of BarTab.\n"
             .. B .. "Recipe difficulty next to bar names: the profession window's skill-up arrows, or the name in the recipe's color (Display settings).\n"
-            .. B .. "The profession window's Track Recipe checkbox can open BarTab's Track with settings window instead of the game's own tracking (Recipes settings).\n"
+            .. B .. "The profession window's Track Recipe checkbox can track the recipe in BarTab instead of the game's own tracking (Recipes settings).\n"
             .. B .. "\"Only buy for crafts your bars cover\" counts what chain crafting could make, too, so the vendor offers thread for the whole batch.\n\n"
             .. H("New in 1.60.1.7") .. "\n\n"
             .. B .. "Chain crafting: a click makes missing materials first, then the recipe.\n"
@@ -96,7 +96,7 @@ GUIDE_PAGES = {
             .. B .. H("BarTab: Crafting") .. " - materials, usually tied to a recipe you can craft straight from the bar. One subsection per profession, then Other and Inactive.\n"
             .. B .. H("BarTab: Items") .. " - fill-up items like Waylaid Crates, and anything else you're collecting.\n\n"
             .. H("Your first bar") .. "\n\n"
-            .. "Open a profession, select a recipe, and click the BarTab button beside the favorite star. Choose Track all ingredients, one of them under Track one ingredient, or Track with settings... to set the recipe up in one window. A bar appears, sized for one craft.\n\n"
+            .. "Open a profession, select a recipe, and click the BarTab button beside the favorite star. Choose Track this recipe (every ingredient, one craft), or Track with settings... to set its crafts and rules in one window. Right-click the bar to watch just one ingredient, such as the rare drop you're waiting on.\n\n"
             .. "You can also Alt-Shift-click any item (in your bags, the bank, chat links or loot) to track it, or type " .. C("/bartab track Light Leather 20") .. ".\n\n"
             .. H("Getting help") .. "\n\n"
             .. C("/bartab help") .. " gives quick tips in chat; this guide has the details. Settings are in " .. C("/bartab config") .. ", the minimap button, or Options > AddOns > BarTab. Right-click the minimap button for a menu of the guide and BarTab's windows (restock, asks, craft requests, priority, profit and more).",

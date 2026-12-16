@@ -3617,8 +3617,8 @@ function ShowAppearancePrompt()
     local recipeName = GetRecipeName(entry.recipeID) or GetItemNameByID(entry.outputID) or "This recipe"
     frame.text:SetText(recipeName .. (entry.kind == "skill" and (" until " .. (entry.profession or "skill") .. " "
             .. entry.level .. " (at least " .. entry.crafts .. (entry.crafts == 1 and " craft" or " crafts")
-            .. "). Track ingredients for that many:")
-        or entry.kind == "track" and ": tick the ingredients to track, and set the recipe up."
+            .. "). All its ingredients are tracked for that many.")
+        or entry.kind == "track" and ": all its ingredients are tracked (vendor-bought ones aside). Set it up:"
         or entry.kind == "favorite" and " is a favorite recipe."
         or entry.kind == "trainer" and (entry.notLearned and (" (not learned yet"
             .. (entry.needSkill and ("; needs " .. entry.needSkill) or "") .. ").") or ".")
@@ -3635,9 +3635,22 @@ function ShowAppearancePrompt()
             if trackedItems[RecipeKey(reagent.name, entry.recipeID)] then anyTracked = true end
         end
     end
+    -- Tracking or "make until I reach": the whole recipe, no choosing.
+    local whole = entry.kind == "track" or entry.kind == "skill"
+    local anyCounted = false
+    for _, reagent in ipairs(reagents) do
+        if settings.showVendorMats or not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then anyCounted = true end
+    end
     for i, check in ipairs(frame.checks) do
         local reagent = reagents[i]
-        if reagent then
+        if reagent and whole then
+            check.reagent, check.tracked = reagent, nil
+            check:SetChecked(not anyCounted or settings.showVendorMats
+                or not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }))
+            check.wholeRecipe = true
+            check:Hide()
+        elseif reagent then
+            check.wholeRecipe = nil
             check:ClearAllPoints()
             check:SetPoint("TOPLEFT", 16, y)
             check.reagent = reagent
@@ -3657,6 +3670,7 @@ function ShowAppearancePrompt()
             check:Show()
             y = y - 24
         else
+            check.wholeRecipe = nil
             check:Hide()
         end
     end
@@ -3689,7 +3703,7 @@ function AnswerAppearancePrompt(answer)
     if answer == "track" then
         local picks = {}
         for i, check in ipairs(frame.checks) do
-            if check:IsShown() and check:GetChecked() then picks[i] = true end
+            if (check:IsShown() or check.wholeRecipe) and check:GetChecked() then picks[i] = true end
         end
         if next(picks) then
             local name = TrackRecipeForAppearance(entry.recipeID, entry.outputID,
@@ -7643,6 +7657,9 @@ function RecipeBarRows(item)
     local rows = {}
     local reagents = GetRecipeReagents(item.forRecipe)
     local claimed = RecipeClaims()[item.forRecipe] or {}
+    -- Watching just one ingredient (the bar's right-click menu): the others
+    -- still count toward what you can craft, not toward the bar.
+    local watching = settings.recipeFocus and settings.recipeFocus[item.forRecipe]
     if reagents then
         for _, reagent in ipairs(reagents) do
             local bar = tracked[string.lower(reagent.name)]
@@ -7651,7 +7668,8 @@ function RecipeBarRows(item)
             local count = claimed[string.lower(reagent.name)]
             if count == nil then count = bar and CountItem(bar) or reagent.have end
             rows[#rows + 1] = { name = reagent.name, count = count,
-                goal = reagent.need * planned, perCraft = reagent.need, vendor = vendor }
+                goal = reagent.need * planned, perCraft = reagent.need, vendor = vendor,
+                unwatched = watching ~= nil and string.lower(reagent.name) ~= watching or nil }
         end
     else
         -- The recipe can't be read yet: its bars, as tracked.
@@ -7678,8 +7696,10 @@ function RecipeBarCounts(item)
     local units, needed, have, whole = 0, 0, nil, 0
     for _, row in ipairs(rows) do
         if not row.vendor or not counted then
-            units = units + math.min(row.count, row.goal)
-            needed = needed + row.goal
+            if not row.unwatched then
+                units = units + math.min(row.count, row.goal)
+                needed = needed + row.goal
+            end
             local covers = math.floor(row.count / math.max(1, row.perCraft))
             if not have or covers < have then have = covers end
             whole = whole + math.min(covers, planned) * math.max(1, row.perCraft)
@@ -7700,7 +7720,7 @@ function RecipeHeldUnits(item)
     local units = 0
     for _, row in ipairs((RecipeBarRows(item))) do
         local name = string.lower(row.name)
-        if not row.vendor and held[name] then
+        if not row.vendor and not row.unwatched and held[name] then
             local counted = math.min(row.count, row.goal)
             units = units + math.max(0, math.min(row.goal, have[name] or 0) - counted)
         end
@@ -7790,6 +7810,13 @@ function SyncMaterialBars()
         if entry.recipe then
             -- Counted in materials: "1 / 3 materials", headed with the recipe.
             item.forRecipe, item.label, item.name = entry.recipeID, entry.requestLabel or entry.name, "materials"
+            -- Watching one ingredient: the bar is that ingredient.
+            local watching = settings.recipeFocus and settings.recipeFocus[entry.recipeID]
+            if watching then
+                for _, reagent in ipairs(GetRecipeReagents(entry.recipeID) or {}) do
+                    if string.lower(reagent.name) == watching then item.name = reagent.name end
+                end
+            end
             item.requestFor = entry.requestFor
             local _, needed = RecipeBarCounts(item)
             item.goal = needed
@@ -9476,16 +9503,16 @@ function ResetAltShopHidden()
     Safe("alt shopping", SyncAltNeedBars)()
 end
 
--- Tracking a recipe from the profession window ("Track in BarTab", or the
--- game's Track Recipe on the recipe list's right-click menu): for a
--- profession shown one bar per recipe, every ingredient (vendor-bought ones
--- aside) for one craft, straight away; otherwise the Track with settings
--- window.
+-- Tracking a recipe (the profession window's "Track in BarTab", the BarTab
+-- button's Track this recipe, or the game's Track Recipe on the recipe
+-- list's right-click menu): the whole recipe, every ingredient but the
+-- vendor-bought ones, for one craft, straight away. (Right-click its bar to
+-- watch just one ingredient.)
 function TrackRecipeQuick(recipeID)
     if not recipeID then return end
     local profession, skillLineID = LoadedProfession()
     if not profession then profession, skillLineID = RecipeProfession(recipeID) end
-    if profession and MaterialMode(profession) == "recipe" then
+    if profession then
         local reagents = GetRecipeReagents(recipeID)
         if reagents and #reagents > 0 then
             local picks, any = {}, false
@@ -9501,7 +9528,7 @@ function TrackRecipeQuick(recipeID)
                 picks, nil, "track", 1)
             if name then
                 UpdateBars()
-                Print("Tracking " .. name .. " (one craft). Right-click its bar for crafts and rules.")
+                Print("Tracking " .. name .. " (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.")
                 return
             end
         end
