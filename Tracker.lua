@@ -164,7 +164,7 @@ function IsShown(item)
         end
         return CountContainer(item.container) > 0
     end
-    -- "Focus on" one ingredient hides a recipe's other bars (as long as the
+    -- "Watch just one ingredient" hides a recipe's other bars (as long as the
     -- focused ingredient still has a bar).
     if item.recipeID then
         local focus = settings.recipeFocus and settings.recipeFocus[item.recipeID]

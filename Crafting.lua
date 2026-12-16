@@ -2744,6 +2744,7 @@ producerWatcher:SetScript("OnEvent", function(_, event, arg1)
     C_Timer.After(0.5, function()
         producerScanPending = false
         pcall(ScanProducers)
+        Safe("whole recipes", CompleteTrackedRecipes)()
         Safe("trainer", CheckLearnedRecipes)()
         Safe("appearances", ScanAppearanceRecipes)()
     end)
@@ -2759,8 +2760,8 @@ end)
 -- settings.appearanceAllColors is on.
 
 -- Whether an offered recipe is asked about or tracked straight away
--- (settings.appearanceBars: "ask", or "all"; "main" from before 1.60.1.27
--- counts as "all"). Either way the whole recipe is tracked.
+-- (settings.appearanceBars: "ask" or "all"; "main", from before 1.60.1.27,
+-- becomes "all" at login). Either way the whole recipe is tracked.
 APPEARANCE_MODES = {
     { key = "ask", name = "Ask about each recipe" },
     { key = "all", name = "Track them straight away" },
@@ -3003,11 +3004,11 @@ function TrackAppearanceCandidates(list, which)
     WhenReagentNamesLoaded(ids, function() TrackAppearanceCandidatesNow(list, which) end)
 end
 
-function TrackAppearanceCandidatesNow(list, which)
+function TrackAppearanceCandidatesNow(list)
     local names = {}
     for _, entry in ipairs(list) do
         local name = TrackRecipeForAppearance(entry.recipeID, entry.outputID,
-            entry.profession, entry.skillLineID, nil, which, entry.kind)
+            entry.profession, entry.skillLineID, nil, nil, entry.kind)
         if name then names[#names + 1] = name end
     end
     AnnounceAppearanceBars(names, list[1] and list[1].kind)
@@ -3073,8 +3074,8 @@ function ScanAppearanceRecipes()
     end
 end
 
--- The summary window: N recipes found; track them all (main or every
--- ingredient), choose each, skip them all, or decide later.
+-- The summary window: N recipes found; track them all (whole recipes), go
+-- one by one, skip them all, or decide later.
 function CreateAppearanceSummary()
     local ok, frame = pcall(CreateBarTabWindow, "BarTabAppearanceSummary")
     if not ok then
@@ -3222,14 +3223,12 @@ function IsAppearanceQueued(recipeID)
     return false
 end
 
--- The one-recipe window, one recipe at a time. Track adds bars for
--- the ticked ones; Not this one skips the recipe for good; closing it asks
+-- The one-recipe window, one recipe at a time. Track adds bars for the
+-- whole recipe; Not this one skips the recipe for good; closing it asks
 -- again next session (or with /bartab appearances scan).
-APPEARANCE_PROMPT_ROWS = 6
-
 -- "Track with settings..." (the profession window's BarTab button): the same
--- window with the recipe's settings below the ingredients, so the bars start
--- out sized and set up rather than needing a trip to the right-click menu.
+-- window with the recipe's settings, so the bars start out sized and set up
+-- rather than needing a trip to the right-click menu.
 TRACK_OPTIONS_HEIGHT = 112
 PROMPT_TITLES = {
     appearance = "BarTab: new appearance", favorite = "BarTab: favorite recipe",
@@ -3290,18 +3289,6 @@ function NextSkillTier(entry)
     return tier, skill, profession or entry.profession
 end
 
--- "4 Heavy Leather" at the current size; "(tracked)" for ones already tracked.
-function UpdatePromptLabels(frame)
-    local entry = frame.entry
-    if not entry then return end
-    for _, check in ipairs(frame.checks) do
-        if check:IsShown() and check.reagent then
-            check.label:SetText((check.reagent.need * (entry.crafts or 1)) .. " " .. check.reagent.name
-                .. (check.tracked and "  |cff808080(tracked)|r" or ""))
-        end
-    end
-end
-
 local function StopText(options)
     if options.untilColor then return "Stop tracking: when it turns " .. options.untilColor end
     if options.untilSkill ~= nil then return "Stop tracking: at skill" end
@@ -3333,7 +3320,6 @@ function CreateTrackOptions(frame)
         local crafts = tonumber(self:GetText())
         if entry and entry.options and crafts and crafts >= 1 then
             entry.crafts, entry.options.crafts = crafts, crafts
-            UpdatePromptLabels(frame)
         end
     end)
     craftsBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -3526,16 +3512,6 @@ function CreateAppearancePrompt()
     frame.text:SetPoint("RIGHT", -16, 0)
     frame.text:SetJustifyH("LEFT")
 
-    frame.checks = {}
-    for i = 1, APPEARANCE_PROMPT_ROWS do
-        local check = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-        check:SetSize(24, 24)
-        if type(check.Text) == "table" then check.Text:SetText("") end
-        check.label = check:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        check.label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-        frame.checks[i] = check
-    end
-
     frame.more = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     frame.options = CreateTrackOptions(frame)
 
@@ -3575,8 +3551,8 @@ function ShowAppearancePrompt()
     if frame and frame:IsShown() then return end
     local entry = appearanceQueue[1]
     if not entry then return end
-    -- Wait (up to 3 seconds) for ingredient names, so the ticks and the
-    -- bars don't read "item 1529".
+    -- Wait (up to 3 seconds) for ingredient names, so the bars don't read
+    -- "item 1529".
     if not ReagentNamesLoaded({ entry.recipeID }) and (entry.nameTries or 0) < 10 then
         entry.nameTries = (entry.nameTries or 0) + 1
         if not appearancePromptWaiting then
@@ -3614,55 +3590,6 @@ function ShowAppearancePrompt()
         .. ((entry.kind == "skill" or entry.kind == "track") and "" or " Track one craft of it (all its ingredients)?"))
     local textHeight = frame.text:GetStringHeight() or 24
     local y = -36 - textHeight
-    local main = MainReagentIndex(reagents)
-    -- A recipe tracked already keeps its choice; a new one starts with every
-    -- ingredient but the vendor-bought ones (vials, thread).
-    local anyTracked = false
-    if entry.kind == "track" then
-        for _, reagent in ipairs(reagents) do
-            if trackedItems[RecipeKey(reagent.name, entry.recipeID)] then anyTracked = true end
-        end
-    end
-    -- Tracking or "make until I reach": the whole recipe, no choosing.
-    local whole = true
-    local anyCounted = false
-    for _, reagent in ipairs(reagents) do
-        if settings.showVendorMats or not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then anyCounted = true end
-    end
-    for i, check in ipairs(frame.checks) do
-        local reagent = reagents[i]
-        if reagent and whole then
-            check.reagent, check.tracked = reagent, nil
-            check:SetChecked(not anyCounted or settings.showVendorMats
-                or not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }))
-            check.wholeRecipe = true
-            check:Hide()
-        elseif reagent then
-            check.wholeRecipe = nil
-            check:ClearAllPoints()
-            check:SetPoint("TOPLEFT", 16, y)
-            check.reagent = reagent
-            if entry.kind == "track" then
-                local tracked = trackedItems[RecipeKey(reagent.name, entry.recipeID)] ~= nil
-                check.tracked = tracked
-                if anyTracked then
-                    check:SetChecked(tracked)
-                else
-                    local vendor = IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID })
-                    check:SetChecked(i == main or not vendor)
-                end
-            else
-                check.tracked = nil
-                check:SetChecked(i == main or settings.appearanceBars == "all")
-            end
-            check:Show()
-            y = y - 24
-        else
-            check.wholeRecipe = nil
-            check:Hide()
-        end
-    end
-    UpdatePromptLabels(frame)
     if entry.kind == "track" then
         frame.options:ClearAllPoints()
         frame.options:SetPoint("TOPLEFT", 16, y - 6)
@@ -3689,13 +3616,10 @@ function AnswerAppearancePrompt(answer)
     table.remove(appearanceQueue, 1)
     if entry.kind == nil or entry.kind == "appearance" then AppearanceOffered()[entry.recipeID] = true end
     if answer == "track" then
-        local picks = {}
-        for i, check in ipairs(frame.checks) do
-            if (check:IsShown() or check.wholeRecipe) and check:GetChecked() then picks[i] = true end
-        end
-        if next(picks) then
+        do
+            -- The whole recipe.
             local name = TrackRecipeForAppearance(entry.recipeID, entry.outputID,
-                entry.profession, entry.skillLineID, picks, nil, entry.kind, entry.crafts)
+                entry.profession, entry.skillLineID, nil, nil, entry.kind, entry.crafts)
             if name and entry.kind == "skill" then
                 RemoveGoalBar(entry.recipeID)
                 SetStopRule(entry.recipeID, entry.level, nil, true)
@@ -9300,10 +9224,11 @@ function UntrackedIngredients(recipeID)
 end
 
 -- Adds bars for those, sized for the crafts the recipe's bars plan, with
--- the same rules (after crafting, stop, count down).
-function TrackOtherIngredients(recipeID)
+-- the same rules (after crafting, stop, count down). quiet: no message;
+-- returns whether it added any.
+function TrackOtherIngredients(recipeID, quiet)
     local list, sample = UntrackedIngredients(recipeID)
-    if #list == 0 then return end
+    if #list == 0 then return false end
     local planned = math.max(1, SizedCrafts(sample) or 1)
     local parts = {}
     for index, reagent in ipairs(list) do
@@ -9318,8 +9243,42 @@ function TrackOtherIngredients(recipeID)
     end
     NormalizeOrder()
     UpdateBars()
-    Print(("Also tracking %s for %s."):format(JoinNames(parts, 6),
-        GetRecipeName(recipeID) or DisplayName(sample)))
+    if not quiet then
+        Print(("Also tracking %s for %s."):format(JoinNames(parts, 6),
+            GetRecipeName(recipeID) or DisplayName(sample)))
+    end
+    return true
+end
+
+-- Once per character (1.60.1.27): recipes tracked before BarTab tracked
+-- whole recipes may have only some of their ingredients; the rest are added.
+-- A recipe whose ingredients can't be read yet is tried again when a
+-- profession loads. settings.wholeRecipes[character] = true once done.
+function CompleteTrackedRecipes()
+    settings.wholeRecipes = settings.wholeRecipes or {}
+    local me = CharacterKey()
+    if settings.wholeRecipes[me] then return end
+    local recipes, pending = {}, false
+    for _, item in pairs(trackedItems) do
+        if item.recipeID and not item.container and not item.virtual and not item.altNeed then
+            recipes[item.recipeID] = true
+        end
+    end
+    local completed = {}
+    for recipeID in pairs(recipes) do
+        local reagents = GetRecipeReagents(recipeID)
+        if not reagents or #reagents == 0 then
+            pending = true
+        elseif TrackOtherIngredients(recipeID, true) then
+            completed[#completed + 1] = GetRecipeName(recipeID) or ("recipe " .. recipeID)
+        end
+    end
+    if #completed > 0 then
+        table.sort(completed)
+        Print("BarTab now tracks whole recipes: added the rest of the ingredients for "
+            .. JoinNames(completed, 5) .. ".")
+    end
+    if not pending then settings.wholeRecipes[me] = true end
 end
 
 -- Session summary (/bartab session) --------------------------------------------

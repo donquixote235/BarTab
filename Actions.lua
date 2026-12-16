@@ -340,7 +340,7 @@ function FocusMenuEntry(container)
     return { "Focus on", choices = choices }
 end
 
--- "Focus on" submenu for a recipe with two or more ingredient bars.
+-- "Watch just one ingredient" submenu for a recipe with two or more ingredient bars.
 function RecipeFocusMenuEntry(recipeID, recipeName)
     local bars = {}
     for _, other in pairs(trackedItems) do
@@ -536,16 +536,6 @@ ShowItemMenu = function(owner, itemKey, fromRecipeBar)
         rules[#rules + 1] = VendorMenuEntry(item)
     end
     if #rules > 0 then entries[#entries + 1] = { "Rules", submenu = rules } end
-    -- Ingredients the recipe takes that have no bar yet.
-    if isRecipe and not IsOutputBar(item) then
-        local others = UntrackedIngredients(item.recipeID)
-        if #others > 0 then
-            local names = {}
-            for _, reagent in ipairs(others) do names[#names + 1] = reagent.name end
-            trackMore[#trackMore + 1] = { "Its other ingredients (" .. JoinNames(names, 3) .. ")",
-                function() TrackOtherIngredients(item.recipeID) end }
-        end
-    end
     local producer = CanTrackChain(item)
     if producer then
         -- One craft; Alt-click for everything the bar is short of.

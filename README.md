@@ -135,7 +135,7 @@ unless another addon (such as an action bar addon) already uses it.
 | `/bartab craft` | Craft the next ready bar (also a key binding: "BarTab: Craft the next ready bar" in Key Bindings > AddOns) |
 | `/bartab share` | A text string of all your bars to paste to a friend or another account. Right-click a bar or heading to share just those. |
 | `/bartab import` | Opens a box to paste a shared string; adds those bars (ones you already have take the shared range). |
-| `/bartab assign <item> [min-max]` | Track a material for the recipe selected in your profession window |
+| `/bartab assign [item] [min-max]` | Track the whole recipe selected in your profession window (naming an ingredient sizes that one, or brings in a plain bar for it) |
 | `/bartab unassign <name>` | Remove a bar's recipe |
 | `/bartab untrack <name>` | Remove a bar (asks for the recipe name if several match) |
 | `/bartab undo` | Bring back the bars removed last (by a stop rule, a goal, or Untrack). `/bartab undo list` shows the last 10; `/bartab undo 3` brings back the third |

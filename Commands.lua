@@ -341,20 +341,17 @@ SlashCmdList.BARTAB = function(message)
         TrackMaterial(name, startCount, goal)
 
     elseif command == "assign" or command == "attach" then
-        local targetText = ParseAssignTarget(args)
+        -- The whole selected recipe. Naming one of its ingredients (with an
+        -- optional min-max) sizes that one, or brings a plain bar for it in.
+        local targetText = ParseAssignTarget(args or "")
         local name, startCount, goal = ParseExplicitRange(targetText)
         if not name then
             name = targetText
         end
 
-        if name == "" then
-            Print("Use: /bartab assign Item Name [min-max] (with a recipe selected)")
-            return
-        end
-
         local recipeID = GetSelectedRecipeID()
         if not recipeID then
-            Print("Select a recipe in the tradeskill window first.")
+            Print("Select a recipe in the profession window first; /bartab assign tracks the whole recipe.")
             return
         end
 
@@ -363,7 +360,15 @@ SlashCmdList.BARTAB = function(message)
             return
         end
 
-        AssignMaterial(name, recipeID, startCount, goal)
+        if name ~= "" and GetReagentQuantity(recipeID, name) then
+            AssignMaterial(name, recipeID, startCount, goal)
+            TrackOtherIngredients(recipeID)
+        else
+            if name ~= "" then
+                Print((GetRecipeName(recipeID) or "That recipe") .. " doesn't use " .. name .. "; tracking the whole recipe.")
+            end
+            TrackRecipeQuick(recipeID)
+        end
 
     elseif command == "unassign" or command == "detach" then
         local key = FindKeyByName(StripLinks(args), "unassign")
@@ -750,6 +755,9 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         if settings and not settings.mailAllReset then
             settings.mailAll, settings.mailAllReset = nil, true
         end
+        -- 1.60.1.27: "main ingredient only" is gone (recipes are tracked
+        -- whole); it meant tracking without asking.
+        if settings and settings.appearanceBars == "main" then settings.appearanceBars = "all" end
         C_Timer.After(3, function() Safe("names", FixPlaceholderNames)() end)
         C_Timer.After(1, function() pcall(ClaimShortSlash) end)
         C_Timer.After(6, function() Safe("guide", ShowLoginTip)() end)
@@ -760,6 +768,7 @@ events:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
             Safe("requests", CraftRequestNotice)()
             Safe("requests", OthersRequestNotice)()
             Safe("stations", StartRequirementWatch)()
+            Safe("whole recipes", CompleteTrackedRecipes)()
         end)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if arg1 and placeholderPending[arg1] then

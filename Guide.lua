@@ -64,7 +64,7 @@ GUIDE_PAGES = {
             .. B .. "Your other characters' needs go one step down (Copper Ore for the Copper Bar they can smelt), and you keep what you'd smelt yourself.\n"
             .. B .. "Recipe bars share what you carry in list order, like ingredient bars.\n\n"
             .. H("New in 1.60.1.12: whole recipes") .. "\n\n"
-            .. B .. "Right-click a recipe bar for \"Track more\", \"Its other ingredients\".\n"
+            .. B .. "Right-click a recipe bar for \"Track more\".\n"
             .. B .. "Your other characters' needs count every ingredient of their tracked recipes, bars or not.\n"
             .. B .. "Making materials first says what's still missing; mail sends one stack per item where it can.\n\n"
             .. H("New in 1.60.1.11: bar layouts") .. "\n\n"
@@ -194,7 +194,7 @@ GUIDE_PAGES = {
     {
         title = "Managing bars",
         text = H("Menus") .. "\n\n"
-            .. B .. "Right-click a bar: craft making materials first, Open recipe, Crafts, Rules (after crafting, stop tracking, count down, buy at vendors), Track more (its other ingredients, how to make a material), Move to Inactive, More (share, Change priority, and assigning a plain material bar to the selected recipe) and Untrack. Priority is the order recipes get shared materials in, across sections (with \"Crafts you can make now go first\" in Crafting settings, those come first); Change priority > Show the full list... (or the Crafting heading's menu, or " .. C("/bartab priority") .. ") lists every craft in order with Up and Down buttons.\n"
+            .. B .. "Right-click a bar: craft making materials first, Open recipe, Crafts, Rules (after crafting, stop tracking, count down, buy at vendors), Track more (how to make a material), Watch just one ingredient, Move to Inactive, More (share, Change priority, and assigning a plain material bar to the selected recipe) and Untrack. Priority is the order recipes get shared materials in, across sections (with \"Crafts you can make now go first\" in Crafting settings, those come first); Change priority > Show the full list... (or the Crafting heading's menu, or " .. C("/bartab priority") .. ") lists every craft in order with Up and Down buttons.\n"
             .. B .. "Right-click the Crafting heading for the restock list, the craft priority list and craft requests (" .. C("/bartab request") .. ": ask your other characters to craft something; they get bars for it and mail it when made; or right-click a recipe in your profession window for \"Ask ... to craft this\"). Each character in its list shows what waits on them, such as \"2 craft requests, 1 ask\"; hover a name for the details, both ways. All your other characters are listed (scroll for more); one without a known crafting profession says so. At login, chat says who else has crafts or asks waiting on them.\n"
             .. B .. "Right-click a heading: open the profession, Show bars (per ingredient, material or recipe), move all to Inactive, share, untrack all.\n"
             .. B .. "Ctrl-drag a bar to reorder; Ctrl-click a recipe bar to open its recipe.\n\n"
@@ -223,7 +223,7 @@ GUIDE_PAGES = {
             .. B .. C("guide") .. " - this guide\n"
             .. B .. C("config") .. " - settings\n"
             .. B .. C("track <item> [max]") .. " - track an item\n"
-            .. B .. C("assign <item>") .. " - track a material for the selected recipe\n"
+            .. B .. C("assign") .. " - track the whole recipe selected in the profession window\n"
             .. B .. C("make <count>") .. " - craft the selected recipe until you have that many\n"
             .. B .. C("craft") .. " - craft the next ready bar\n"
             .. B .. C("profit") .. " / " .. C("next") .. " - the profit window / what to craft next\n"
