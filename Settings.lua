@@ -837,7 +837,7 @@ function BuildConfigFrame()
 
     y = AddHeading(page, y - 6, "Favorite recipes")
     AddButton(page, 24, y, 170, "Import favorites",
-        "With a profession open: bars for its starred recipes that aren't tracked yet (one craft each). A window lets you track the main ingredients or all of them, or choose for each. (/bartab favorites)",
+        "With a profession open: bars for its starred recipes that aren't tracked yet (one craft each). A window lets you track them all or go one by one; each is tracked whole. (/bartab favorites)",
         function() Safe("favorites", ImportFavoriteRecipes)() end)
     y = y - 30
     y = AddCheck(page, y, "Track recipes when you favorite them",
@@ -857,9 +857,10 @@ function BuildConfigFrame()
             end
         end)
     local appearanceButton = AddButton(page, 24, y, 350, "",
-        "Which of a recipe's ingredients get bars. Ask: a window lists them, with the main one (the one it needs most) ticked. Main: just that one. Every: all of them, thread and dye included.",
+        "Ask: a window asks about each recipe (or all of them at once). Straight away: they're tracked without asking. Either way the whole recipe is tracked, every ingredient but vendor-bought ones.",
         function()
             local current, index = settings.appearanceBars or "ask", 1
+            if current == "main" then current = "all" end
             for i, mode in ipairs(APPEARANCE_MODES) do
                 if mode.key == current then index = i end
             end
@@ -868,6 +869,7 @@ function BuildConfigFrame()
         end)
     table.insert(configRefreshers, function()
         local current = settings.appearanceBars or "ask"
+        if current == "main" then current = "all" end
         for _, mode in ipairs(APPEARANCE_MODES) do
             if mode.key == current then appearanceButton:SetText(mode.name) end
         end
