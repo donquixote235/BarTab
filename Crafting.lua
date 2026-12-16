@@ -5629,9 +5629,16 @@ end
 -- Moves the list into your bags, one stack at a time (each move locks the
 -- slots for a moment): a whole stack if you need all of it, else split off
 -- just what you need into an empty bag slot.
+-- bankTakenThisVisit[itemID]: taken out at this bank visit (to mail, or
+-- for your bars), so putting away doesn't offer it straight back.
+bankTakenThisVisit = {}
+
 function TakeOutMaterials(list)
     if bankJob then return end
-    for _, entry in ipairs(list) do entry.left, entry.got = entry.count, 0 end
+    for _, entry in ipairs(list) do
+        entry.left, entry.got = entry.count, 0
+        if entry.itemID then bankTakenThisVisit[entry.itemID] = true end
+    end
     bankJob = { list = list, index = 1, reserved = {}, waits = 0 }
     BankStep()
 end
@@ -6120,6 +6127,14 @@ function OfferBankDeposits(force)
     if depositJob or bankJob or not bankWindowOpen then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local list = FindBankDeposits()
+    -- Not what you just took out.
+    do
+        local rest = {}
+        for _, entry in ipairs(list) do
+            if not bankTakenThisVisit[entry.itemID] then rest[#rest + 1] = entry end
+        end
+        list = rest
+    end
     -- Going to your bank character instead (mailed at a mailbox).
     if BankAltFromBankOn() then
         local keepInBank = BankAltKept()
@@ -6327,6 +6342,7 @@ end
 -- The bank closed (however the game says so): its windows close with it.
 function OnBankClosed()
     bankWindowOpen = false
+    bankTakenThisVisit = {}
     if itemPrompt and itemPrompt.spec and (itemPrompt.spec.kind == "take" or itemPrompt.spec.kind == "put") then
         HideItemPrompt()
     end
@@ -6353,6 +6369,7 @@ bankWatcher:SetScript("OnEvent", function(_, event, kind)
         return
     end
     bankWindowOpen = true
+    bankTakenThisVisit = {}
     -- The bank's contents can take a moment to arrive.
     C_Timer.After(0.4, function()
         if bankWindowOpen then Safe("bank", OfferBankWithdrawals)() end
