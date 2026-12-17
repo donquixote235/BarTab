@@ -909,6 +909,14 @@ function AfterCraftDone(recipeID, reason)
     if not reason then
         local left = CraftsLeft(recipeID)
         if left and left > 0 then return end
+        -- "Make until I have...": the rule waits until you have that many.
+        for _, item in pairs(trackedItems) do
+            if item.recipeID == recipeID and not item.container and IsOutputBar(item)
+                and CraftsToTarget(item) > 0 then
+                CraftLog("after-craft waits: " .. CountItem(item) .. " of " .. tostring(item.goal))
+                return
+            end
+        end
         -- Bars working toward a skill level: the rule waits for the level
         -- (running out of materials isn't done); the level's own stop rule
         -- takes over when you get there.

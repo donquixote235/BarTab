@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1.28
+
+- Fixed: "After crafting: Untrack" (or Move to Inactive) on a "Make until I have..." bar acted after the first craft. It now waits until you have that many (Turtle Scale Breastplate: untracked when you have 2).
+
 ## 1.60.1.27
 
 - Recipes tracked before BarTab tracked whole recipes get the rest of their ingredients, once per character at login (or when a profession loads, for a recipe that couldn't be read yet): "BarTab now tracks whole recipes: added the rest of the ingredients for ...". "Track more > Its other ingredients" is gone with it.
