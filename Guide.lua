@@ -13,7 +13,13 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.26: tidier drop counts and tooltips") .. "\n\n"
+        text = H("New in 1.60.1.27: whole recipes, bank characters and cooldowns") .. "\n\n"
+            .. B .. "Tracking a recipe tracks all of it; right-click its bar to watch just one ingredient.\n"
+            .. B .. "Choose a bank character (Characters settings) for materials and recipes nobody needs.\n"
+            .. B .. "BarTab buttons at the bank and mailbox open its windows whenever there's something to do.\n"
+            .. B .. C("/bartab cooldowns") .. " lists profession cooldowns on all your characters; a login line says what's ready.\n"
+            .. B .. "Posting an auction that your crafts still need asks first.\n\n"
+            .. H("New in 1.60.1.26: tidier drop counts and tooltips") .. "\n\n"
             .. B .. "In " .. C("/bartab drops") .. ", fishing is grouped by zone and subzone; click a heading to fold it, or tick Collapse all.\n"
             .. B .. "Vein and herb tooltips are narrower: each drop chance is on its own line.\n\n"
             .. H("New in 1.60.1.25: features tab and tool offers") .. "\n\n"
