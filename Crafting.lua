@@ -2429,6 +2429,12 @@ function TryChainCraft(item, chosen, forced)
             -- Not enough for even one: make what you can of its materials,
             -- toward the bar.
             plan = PartialChainPlan(item, chosen)
+            -- A "Make until I have..." bar: toward the rest of it, when the
+            -- next craft has all it can make (1 Thick Leather toward the
+            -- second pair of bracers).
+            if not plan and IsOutputBar(item) and CraftsToTarget(item) > (wanted or 1) then
+                plan = PartialChainPlan(item, "fit")
+            end
             if not plan then return false end
         end
     end
