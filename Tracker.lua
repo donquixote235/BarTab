@@ -2518,6 +2518,93 @@ function CheckGoalAlerts()
     end
 end
 
+-- "Sound when I can make another": a short sound (the station sound you
+-- picked) when what you've gathered makes one more of something your bars
+-- need: 5 more Heavy Leather is another Thick Leather for a recipe that uses
+-- it. Per material: units you could make toward what your bars are short of.
+makeMoreUnits = nil      -- material (lowercase) -> units, from the last check
+makeMorePending = false
+lastMakeMoreSound = 0
+
+function MakeMoreCounts()
+    local units, names = {}, {}
+    local function Note(name, n)
+        if not name or not n or n <= 0 then return end
+        local key = string.lower(name)
+        if not units[key] or n > units[key] then units[key], names[key] = n, name end
+    end
+    for _, item in pairs(trackedItems) do
+        if not item.inactive and not item.container and IsShown(item) then
+            if IsOutputBar(item) then
+                local left = CraftsToTarget(item)
+                if left > 0 then
+                    for _, reagent in ipairs(GetRecipeReagents(item.recipeID) or {}) do
+                        if reagent.need and reagent.need > 0
+                            and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
+                            local short = reagent.need * left - (reagent.have or 0)
+                            if short > 0 then
+                                local ok, n = pcall(MakeableOf, reagent.itemID, reagent.name, short, item.profession)
+                                if ok then Note(reagent.name, n) end
+                            end
+                        end
+                    end
+                end
+            elseif item.recBar then
+                local ids, profession = {}, nil
+                for _, reagent in ipairs(GetRecipeReagents(item.forRecipe) or {}) do
+                    ids[string.lower(reagent.name)] = reagent.itemID
+                end
+                for _, key in ipairs(item.recipes or {}) do
+                    local bar = trackedItems[key]
+                    if bar and bar.profession then profession = bar.profession break end
+                end
+                local okRows, rows = pcall(RecipeBarRows, item)
+                for _, row in ipairs(okRows and rows or {}) do
+                    local short = row.goal - math.min(row.count, row.goal)
+                    if not row.vendor and not row.unwatched and short > 0 then
+                        local ok, n = pcall(MakeableOf, ids[string.lower(row.name)], row.name, short, profession)
+                        if ok then Note(row.name, n) end
+                    end
+                end
+            elseif ProducerFor(ItemIDFor(item), item.name) then
+                local ok, n = pcall(MakeableCount, item, GetBarCount(item))
+                if ok then Note(item.name, n) end
+            end
+        end
+    end
+    return units, names
+end
+
+function CheckMakeMore()
+    makeMorePending = false
+    if not settings.makeMoreSound then makeMoreUnits = nil return end
+    local units, names = MakeMoreCounts()
+    local before = makeMoreUnits
+    makeMoreUnits = units
+    -- Not the first look (login, or just turned on): only what goes up.
+    if not before then return end
+    local more = {}
+    for key, n in pairs(units) do
+        if n > (before[key] or 0) then more[#more + 1] = names[key] .. " (" .. n .. ")" end
+    end
+    if #more == 0 then return end
+    table.sort(more)
+    local now = GetTime and GetTime() or 0
+    if now - lastMakeMoreSound >= 3 then
+        lastMakeMoreSound = now
+        local choice = StationSoundChoice()
+        if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT[choice.kit]) or choice.id, "Master") end
+    end
+    Print("You can make another: " .. JoinNames(more, 4) .. ".")
+end
+
+function CheckMakeMoreSoon()
+    if not settings.makeMoreSound then makeMoreUnits = nil return end
+    if makeMorePending then return end
+    makeMorePending = true
+    C_Timer.After(0.5, function() Safe("make another", CheckMakeMore)() end)
+end
+
 UpdateBars = function()
     InvalidateSharedCounts()
     -- Hide bars for items that are no longer tracked.
@@ -2555,6 +2642,7 @@ UpdateBars = function()
     end
 
     CheckGoalAlerts()
+    CheckMakeMoreSoon()
     Safe("recipe list", RefreshRecipeListMarks)()
 end
 

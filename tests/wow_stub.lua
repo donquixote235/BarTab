@@ -127,7 +127,7 @@ function InCombatLockdown() return false end
 function IsShiftKeyDown() return false end
 function IsAltKeyDown() return false end
 function IsControlKeyDown() return false end
-function PlaySound() end
+function PlaySound(sound) print("SOUND " .. tostring(sound)) end
 function PlaySoundFile() end
 function GetLocale() return "enUS" end
 function GetZoneText() return "Tanaris" end

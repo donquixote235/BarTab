@@ -1,0 +1,12 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Crafting Turtle Scale Breastplate until you have 2 (you have 0; 2 crafts to go).
+--	first look: nothing
+SOUND 3081
+CHAT BarTab: You can make another: Thick Leather (1).
+--	5 Heavy Leather: one Thick Leather
+--	8: still one
+--	crafted it: nothing
+SOUND 3081
+CHAT BarTab: You can make another: Thick Leather (2).
+--	10 more Heavy Leather: two
+--	setting off: nothing
