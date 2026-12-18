@@ -778,8 +778,27 @@ function CraftItem(itemKey, action)
             Print(chainText .. (claimed or ""))
             return
         end
+        -- A "Make until I have..." bar: what the rest of it is short of too
+        -- ("for all 2, also 1 Turtle Scale"), vendor items aside.
+        local rest = ""
+        if IsOutputBar(item) then
+            local crafts = CraftsToTarget(item)
+            if crafts > 1 then
+                local more = {}
+                for _, reagent in ipairs(GetRecipeReagents(item.recipeID) or {}) do
+                    local lacking = reagent.need * crafts - reagent.have
+                    if lacking > 0 and reagent.have >= reagent.need
+                        and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
+                        more[#more + 1] = lacking .. " " .. reagent.name
+                    end
+                end
+                if #more > 0 then
+                    rest = (" For all %d, also %s."):format(crafts, JoinNames(more, 4))
+                end
+            end
+        end
         Print("Can't craft " .. DisplayName(item) .. " yet"
-            .. (#short > 0 and (": missing " .. table.concat(short, ", ")) or "") .. "." .. (claimed or ""))
+            .. (#short > 0 and (": missing " .. table.concat(short, ", ")) or "") .. "." .. rest .. (claimed or ""))
         return
     end
 
