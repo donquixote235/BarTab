@@ -1518,8 +1518,14 @@ function CheckSkillStop(recipeID)
                         Print(("Stopping after this %s: it brings %s to %d."):format(DisplayName(item),
                             profession or item.profession or "your skill", item.untilSkill))
                     else
-                        Print(("Stopping after this %s: it may bring %s to %d (if it doesn't, click the bar again)."):format(
-                            DisplayName(item), profession or item.profession or "your skill", item.untilSkill))
+                        -- Yellow or green: it may not give the point. The
+                        -- last ones are made one at a time, each after the
+                        -- skill's had a moment to show the point.
+                        if not (skillResume and skillResume.recipeID == recipeID) then
+                            Print(("Almost there: %s is one point from %d, so BarTab makes %s one at a time from here, checking your skill after each. Expect a short pause between crafts."):format(
+                                profession or item.profession or "your skill", item.untilSkill, GetRecipeName(recipeID) or DisplayName(item)))
+                        end
+                        skillResume = { recipeID = recipeID, goal = item.untilSkill }
                     end
                 end
             end
@@ -1528,8 +1534,71 @@ function CheckSkillStop(recipeID)
     end
 end
 
+-- The last point of "Make until I reach..." with a recipe that may not give
+-- it (skillResume): after each craft, once the skill has updated (a skill
+-- message, or a few seconds), one more if it's still short.
+skillResume = nil
+
+function ResumeSkillCraft()
+    local resume = skillResume
+    if not resume or resume.checking then return end
+    resume.waiting = nil
+    local item
+    for _, other in pairs(trackedItems) do
+        if other.recipeID == resume.recipeID and not other.container and not other.inactive then item = other break end
+    end
+    if not item then skillResume = nil return end
+    local skill, profession = GetProfessionSkill(item)
+    if not skill or skill >= resume.goal then
+        CraftLog("skill resume: reached " .. tostring(skill))
+        skillResume = nil
+        return
+    end
+    if crafting or CastingNow() or IsRepeatingCraft() then return end
+    local name = GetRecipeName(resume.recipeID) or DisplayName(item)
+    if (GetCraftableCount(resume.recipeID) or 0) < 1 then
+        skillResume = nil
+        Print(("Out of materials for %s: %s is at %d of %d."):format(name, profession or item.profession or "your skill",
+            skill, resume.goal))
+        return
+    end
+    if InCombatLockdown() or not IsProfessionLoaded(item) then
+        skillResume = nil
+        Print(("%s is at %d of %d; click the %s bar to carry on."):format(profession or item.profession or "Your skill",
+            skill, resume.goal, name))
+        return
+    end
+    CraftLog("skill resume: one more at " .. skill)
+    CraftNow(item, 1)
+    skillResume = resume -- (CraftNow doesn't clear it)
+end
+
+function ResumeSkillCraftSoon(delay)
+    local resume = skillResume
+    if not resume then return end
+    resume.token = (resume.token or 0) + 1
+    local token = resume.token
+    C_Timer.After(delay, function()
+        if skillResume == resume and resume.token == token then Safe("skill resume", ResumeSkillCraft)() end
+    end)
+end
+
+skillResumeWatcher = CreateFrame("Frame")
+for _, skillEvent in ipairs({ "CHAT_MSG_SKILL", "SKILL_LINES_CHANGED" }) do
+    pcall(skillResumeWatcher.RegisterEvent, skillResumeWatcher, skillEvent)
+end
+skillResumeWatcher:SetScript("OnEvent", function()
+    if skillResume and skillResume.waiting then ResumeSkillCraftSoon(0.3) end
+end)
+
 function OnCraftSucceeded(spellID)
     lastCraftRecipe = spellID
+    if skillResume and skillResume.recipeID == spellID then
+        -- A point shows as a skill message; without one, look again after
+        -- a few seconds (it can lag behind the craft).
+        skillResume.waiting = true
+        ResumeSkillCraftSoon(3)
+    end
     Safe("session", SessionNoteCraft)(spellID)
     NoteCraftFinished(spellID)
     CraftLog("craft succeeded " .. tostring(spellID) .. (crafting and (" (" .. (crafting.done + 1) .. " of " .. crafting.amount .. ")") or " (not BarTab's)"))

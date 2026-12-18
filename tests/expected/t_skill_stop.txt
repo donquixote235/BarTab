@@ -2,7 +2,7 @@ CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help 
 CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
 at the start, skill	238	repeating	True
 batch ended
-CHAT BarTab: Stopping after this Thick Leather: it may bring Leatherworking to 240 (if it doesn't, click the bar again).
+CHAT BarTab: Almost there: Leatherworking is one point from 240, so BarTab makes Thick Leather one at a time from here, checking your skill after each. Expect a short pause between crafts.
 a moment in, repeating	False	crafts asked	6
 batch ended
 CHAT BarTab: Stopped crafting Thick Leather: First Aid reached 240.

@@ -1,0 +1,17 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+-- craft at 239, no point
+CHAT BarTab: Almost there: Leatherworking is one point from 240, so BarTab makes Thick Leather one at a time from here, checking your skill after each. Expect a short pause between crafts.
+CraftRecipe	20650	1
+-- the resumed craft, no point either
+CraftRecipe	20650	1
+-- this one gives the point
+CHAT BarTab: Leatherworking reached 240; stopped tracking Thick Leather.
+CHAT BarTab: Type /bartab undo to bring back Heavy Leather for Thick Leather.
+crafts asked for after the batch:	2	skill	240
+SOUND 12889
+CHAT BarTab: Thick Leather: materials 6 / 6
+CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+-- out of materials
+CHAT BarTab: Almost there: Leatherworking is one point from 240, so BarTab makes Thick Leather one at a time from here, checking your skill after each. Expect a short pause between crafts.
+CHAT BarTab: Out of materials for Thick Leather: Leatherworking is at 239 of 240.
