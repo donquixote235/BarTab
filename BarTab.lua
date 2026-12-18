@@ -377,9 +377,8 @@ function ShowBarTooltip(owner)
         -- Toward the next craft past what you can make (or could, buying
         -- vendor items): "Next craft: 16 / 18 materials".
         local okCounts, counts = pcall(OutputCraftCounts, item)
-        local okHeld, held = pcall(OutputHeldCrafts, item)
         if okCounts and counts then
-            local available = math.max(0, counts.vendor - (okHeld and held or 0))
+            local available = counts.vendor
             if available < CraftsToTarget(item) then
                 local okNext, have, need = pcall(OutputNextCraft, item, available)
                 if okNext and need > 0 then

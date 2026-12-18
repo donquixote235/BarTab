@@ -764,29 +764,63 @@ end
 -- vendor = also buying what a vendor sells (thread) }, each at least the
 -- one before, capped at the crafts the bar still needs.
 VENDOR_SHORT_FILL = { 1, 0.55, 0.1 }
+-- Every active "Make until I have..." recipe, in your list order, planned
+-- against one shared inventory: each gets what the ones above it leave,
+-- the materials they'd make first (Heavy Leather into Thick Leather)
+-- included. { [recipeID] = { chain = crafts making materials first,
+-- vendor = also buying vendor items } }, worked out once a refresh.
+local function CopyInv(inv)
+    local copy = {}
+    for id, n in pairs(inv) do copy[id] = n end
+    return copy
+end
+
+function OutputPlans()
+    makeableCache = makeableCache or {}
+    if makeableCache.outputPlans then return makeableCache.outputPlans end
+    local bars = {}
+    for _, other in pairs(trackedItems) do
+        if IsOutputBar(other) and not other.inactive and not other.container then bars[#bars + 1] = other end
+    end
+    table.sort(bars, function(x, y) return (x.order or 0) < (y.order or 0) end)
+    local plans = {}
+    local function Run(inv, vendorLater)
+        for _, bar in ipairs(bars) do
+            local wanted = math.max(0, CraftsToTarget(bar))
+            local function Can(n, into)
+                return ChainFeasible(bar.recipeID, n, into, 0, { [bar.recipeID] = true }, {}, bar.profession, nil,
+                    vendorLater and {} or nil)
+            end
+            local low, high = 0, math.min(wanted, CHAIN_MOST)
+            while low < high do
+                local mid = math.floor((low + high + 1) / 2)
+                if Can(mid, CopyInv(inv)) then low = mid else high = mid - 1 end
+            end
+            -- Take what those crafts use out of the shared inventory.
+            if low > 0 then Can(low, inv) end
+            plans[bar.recipeID] = plans[bar.recipeID] or {}
+            plans[bar.recipeID][vendorLater and "vendor" or "chain"] = low
+        end
+    end
+    pcall(Run, {}, false)
+    pcall(Run, {}, true)
+    makeableCache.outputPlans = plans
+    return plans
+end
+
 function OutputCraftCounts(item)
     makeableCache = makeableCache or {}
     local key = "out:" .. tostring(item.recipeID)
     if makeableCache[key] then return makeableCache[key] end
-    local now = GetCraftableCount(item.recipeID) or 0
     local wanted = math.max(0, CraftsToTarget(item))
-    local function Most(vendorLater)
-        local function Can(n)
-            local vendor = vendorLater and {} or nil
-            return ChainFeasible(item.recipeID, n, {}, 0, { [item.recipeID] = true }, {}, item.profession, nil, vendor)
-        end
-        local low, high = 0, math.min(wanted, CHAIN_MOST)
-        while low < high do
-            local mid = math.floor((low + high + 1) / 2)
-            if Can(mid) then low = mid else high = mid - 1 end
-        end
-        return low
-    end
-    local counts = { now = math.min(now, wanted) }
-    local okChain, chain = pcall(Most, false)
-    counts.chain = math.max(counts.now, okChain and chain or 0)
-    local okVendor, vendor = pcall(Most, true)
-    counts.vendor = math.max(counts.chain, okVendor and vendor or 0)
+    local now = math.min(GetCraftableCount(item.recipeID) or 0, wanted)
+    local plan = OutputPlans()[item.recipeID] or {}
+    local counts = { now = now }
+    counts.chain = math.min(wanted, plan.chain or 0)
+    counts.vendor = math.max(counts.chain, math.min(wanted, plan.vendor or 0))
+    -- (What you can make outright, as the game counts it, unless a recipe
+    -- above already took those materials.)
+    counts.now = math.min(counts.now, counts.vendor)
     makeableCache[key] = counts
     return counts
 end
@@ -918,9 +952,9 @@ function UpdateMakeable(bar, item, count, itemKey)
             local _, perCraft = GetRecipeOutput(item.recipeID)
             perCraft = math.max(1, perCraft or 1)
             -- available: every craft you could get to (making materials
-            -- first, buying vendor items), less what recipes above hold;
+            -- first, buying vendor items) with what recipes above leave;
             -- direct: those your materials on hand cover (vendor items aside).
-            local available = math.max(0, counts.vendor - held)
+            local available = counts.vendor
             local okRaw, raw = pcall(OutputDirectCrafts, item)
             local direct = math.min(available, math.max(0, (okRaw and raw or 0) - held))
             local light = math.min(counts.chain, available)

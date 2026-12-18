@@ -2,6 +2,7 @@
 
 ## 1.60.1.28
 
+- "Make until I have..." bars share what you carry in list order, materials they'd make first included: a bar lower down (Turtle Scale Gloves) no longer counts Heavy Leather a bar above it (Turtle Scale Breastplate) would turn into Thick Leather.
 - "Make until I have..." bars show crafts you'd get to by making materials now (Heavy Leather into Thick Leather) as a blue stretch and "Crafts: 0 (+1)", even when the craft itself also waits on a vendor item; crafts your materials cover but for a vendor item stay orange, before them.
 - Fixed: clicking a "Make until I have..." bar whose next craft waits only on a vendor item (Heavy Silken Thread) said so and stopped, even when materials for the rest of the bar could be made. It now makes them ("Making 2 Thick Leather now; buy 2 Heavy Silken Thread at a vendor to finish 2 Turtle Scale Breastplate").
 - "Make until I have..." bars show progress toward the next craft: a dim stretch for how much of its materials you have (vendor-bought ones aside), past the crafts you can already make, and "Next craft: 16 / 18 materials" in the tooltip.
