@@ -13,7 +13,11 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.27: whole recipes, bank characters and cooldowns") .. "\n\n"
+        text = H("New in 1.60.1.28: Make until I have..., and crafts for quests") .. "\n\n"
+            .. B .. "A quest that wants items you can make offers to track them; the BarTab icon in the quest log tracks any it missed.\n"
+            .. B .. "\"Make until I have...\" bars show what you can make, what waits on a vendor item, the next craft's progress and craft marks.\n"
+            .. B .. "Their tooltip lists ingredients for every craft still to go.\n\n"
+            .. H("New in 1.60.1.27: whole recipes, bank characters and cooldowns") .. "\n\n"
             .. B .. "Tracking a recipe tracks all of it; right-click its bar to watch just one ingredient.\n"
             .. B .. "Choose a bank character (Characters settings) for materials and recipes nobody needs.\n"
             .. B .. "BarTab buttons at the bank and mailbox open its windows whenever there's something to do.\n"
