@@ -11551,7 +11551,7 @@ local function QuestRowIcon(row)
     if icon then return icon end
     icon = CreateFrame("Button", nil, row)
     icon:SetSize(16, 16)
-    icon:SetNormalTexture("Interface\\Icons\\Trade_LeatherWorking")
+    icon:SetNormalTexture("Interface\\AddOns\\BarTab\\Media\\icon")
     icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     icon:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
