@@ -380,10 +380,11 @@ function ShowBarTooltip(owner)
         if okCounts and counts then
             local available = counts.vendor
             if available < CraftsToTarget(item) then
-                local okNext, have, need = pcall(OutputNextCraft, item, available)
+                local okNext, have, need, make = pcall(OutputNextCraft, item, available)
                 if okNext and need > 0 then
-                    GameTooltip:AddLine(("Next craft: %d / %d materials (the dim part of the bar)"):format(have, need),
-                        0.8, 0.8, 0.8)
+                    local canMake = math.min(need - have, make or 0)
+                    GameTooltip:AddLine(("Next craft: %d / %d materials%s (the dim part of the bar)"):format(have, need,
+                        canMake > 0 and (", and you can make " .. canMake .. " more (blue)") or ""), 0.8, 0.8, 0.8, true)
                 end
             end
         end

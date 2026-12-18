@@ -852,20 +852,27 @@ end
 -- ones you can make, or could after buying vendor items): units you have
 -- and units a craft needs, vendor-bought ingredients aside. 16, 18 for
 -- all the Turtle Scales and 4 of the 6 Thick Leather.
+-- The third value: units of it you could make now (Thick Leather from
+-- your Heavy Leather), toward what's still missing for that craft.
 function OutputNextCraft(item, counted)
     local claims = RecipeClaims()[item.recipeID] or {}
-    local have, need = 0, 0
+    local have, need, make = 0, 0, 0
     for _, reagent in ipairs(GetRecipeReagents(item.recipeID) or {}) do
         if reagent.need and reagent.need > 0
             and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
             local share = claims[string.lower(reagent.name)]
             if share == nil then share = reagent.have or 0 end
             local left = share - reagent.need * (counted or 0)
-            have = have + math.max(0, math.min(left, reagent.need))
+            local got = math.max(0, math.min(left, reagent.need))
+            have = have + got
             need = need + reagent.need
+            if got < reagent.need then
+                local ok, n = pcall(MakeableOf, reagent.itemID, reagent.name, reagent.need - got, item.profession)
+                if ok and n then make = make + n end
+            end
         end
     end
-    return have, need
+    return have, need, make
 end
 PARTIAL_ALPHA = 0.45
 
@@ -943,7 +950,7 @@ function UpdateMakeable(bar, item, count, itemKey)
     -- After it, in orange: what you could make if you bought the vendor
     -- items it's short of (a "Make until I have..." bar). Then, striped:
     -- crafts whose materials recipes higher in your list hold.
-    local vendorMore, chainMore, heldMore, partialMore = 0, 0, 0, 0
+    local vendorMore, chainMore, heldMore, partialMore, nextMakeMore = 0, 0, 0, 0, 0
     if IsOutputBar(item) and range > 0 and count < item.goal then
         local ok, counts = pcall(OutputCraftCounts, item)
         local okHeld, held = pcall(OutputHeldCrafts, item)
@@ -982,9 +989,11 @@ function UpdateMakeable(bar, item, count, itemKey)
             heldMore = held * perCraft
             -- The next craft, part of the way there.
             if available < CraftsToTarget(item) then
-                local okNext, have, need = pcall(OutputNextCraft, item, available)
-                if okNext and need > 0 and have > 0 and have < need then
+                local okNext, have, need, make = pcall(OutputNextCraft, item, available)
+                if okNext and need > 0 and have < need then
                     partialMore = have / need * perCraft
+                    -- In blue after it: what you could make toward it now.
+                    nextMakeMore = math.min(need - have, make or 0) / need * perCraft
                 end
             end
         end
@@ -1044,8 +1053,27 @@ function UpdateMakeable(bar, item, count, itemKey)
     elseif bar.partialFill then
         bar.partialFill:Hide()
     end
-    if heldMore > 0 and width and width > 0 and settings.heldStripes ~= false then
+    if nextMakeMore > 0 and width and width > 0 then
+        if not bar.nextMakeFill then
+            bar.nextMakeFill = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+            bar.nextMakeFill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        end
         local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore + chainMore + partialMore)
+        local to = math.min(item.goal, from + nextMakeMore)
+        local fill = bar.nextMakeFill
+        fill:SetVertexColor(READY_FILL[1], READY_FILL[2], READY_FILL[3])
+        fill:SetAlpha(MAKEABLE_ALPHA)
+        fill:ClearAllPoints()
+        fill:SetPoint("TOPLEFT", bar, "TOPLEFT", (from - item.start) / range * width, 0)
+        fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", (from - item.start) / range * width, 0)
+        fill:SetWidth(math.max(1, (to - from) / range * width))
+        fill:Show()
+    elseif bar.nextMakeFill then
+        bar.nextMakeFill:Hide()
+    end
+    if heldMore > 0 and width and width > 0 and settings.heldStripes ~= false then
+        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore + chainMore + partialMore
+            + nextMakeMore)
         local to = math.min(item.goal, from + heldMore)
         if to > from then
             ShowHatch(bar, (from - item.start) / range * width, (to - item.start) / range * width,
