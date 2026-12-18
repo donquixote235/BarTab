@@ -526,7 +526,9 @@ function UpdateSegments(bar, item, count, craftable)
                     pixel = 768 / physicalHeight / (bar:GetEffectiveScale() or 1)
                 end
             end
-            local tickHeight = math.max(1, math.floor((bar:GetHeight() or 18) * 0.1 / pixel + 0.5)) * pixel
+            -- (Black and a quarter of the bar's height: these bars carry
+            -- several colored stretches, where a shaded tick gets lost.)
+            local tickHeight = math.max(2, math.floor((bar:GetHeight() or 18) * 0.25 / pixel + 0.5)) * pixel
             local boundary = item.start + step
             while boundary < item.goal and lines < 60 do
                 local x = (boundary - item.start) / range * width
@@ -538,12 +540,11 @@ function UpdateSegments(bar, item, count, craftable)
                     line:SetAlpha(1)
                     line:Show()
                 else
-                    local shade = FUTURE_LINE_SHADE
                     for _, edge in ipairs({ "TOP", "BOTTOM" }) do
                         lines = lines + 1
                         local tick = GetDivider(bar, lines)
                         PlaceDivider(tick, bar, x, edge, tickHeight)
-                        tick:SetColorTexture(READY_FILL[1] * shade, READY_FILL[2] * shade, READY_FILL[3] * shade, 1)
+                        tick:SetColorTexture(0, 0, 0, 0.9)
                         tick:SetAlpha(1)
                         tick:Show()
                     end
