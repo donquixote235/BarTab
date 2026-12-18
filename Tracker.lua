@@ -354,7 +354,21 @@ function GetDivider(bar, index)
     bar.dividers = bar.dividers or {}
     local line = bar.dividers[index]
     if not line then
-        line = bar:CreateTexture(nil, "ARTWORK", nil, 3)
+        -- On a layer of their own, above the stripes of held materials
+        -- (their own frame) and below the bar's text.
+        if not bar.textLayer and bar.text and bar.text.SetParent then
+            bar.textLayer = CreateFrame("Frame", nil, bar)
+            bar.textLayer:SetAllPoints(bar)
+            bar.textLayer:SetFrameLevel(bar:GetFrameLevel() + 3)
+            bar.text:SetParent(bar.textLayer)
+            if bar.requirementTag then bar.requirementTag:SetParent(bar.textLayer) end
+        end
+        if not bar.dividerLayer then
+            bar.dividerLayer = CreateFrame("Frame", nil, bar)
+            bar.dividerLayer:SetAllPoints(bar)
+            bar.dividerLayer:SetFrameLevel(bar:GetFrameLevel() + 2)
+        end
+        line = bar.dividerLayer:CreateTexture(nil, "ARTWORK", nil, 3)
         line:SetColorTexture(0, 0, 0, 0.85)
         -- Thin textures can vanish when the game snaps them to the pixel
         -- grid; keep them.
