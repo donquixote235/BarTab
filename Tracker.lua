@@ -512,8 +512,46 @@ function UpdateSegments(bar, item, count, craftable)
     if IsOutputBar(item) then
         local range = item.goal - item.start
         local width = bar:GetWidth()
-        if not craftable or craftable <= 0 or range <= 0 or not width or width <= 0 then return end
+        if range <= 0 or not width or width <= 0 then return end
         local _, perCraftMade = GetRecipeOutput(item.recipeID)
+        -- Where one craft ends and the next begins: a full line between
+        -- crafts you've made, short ticks at the top and bottom edges ahead.
+        do
+            local step = math.max(1, perCraftMade or 1)
+            local lines = 0
+            local pixel = 1
+            if GetPhysicalScreenSize then
+                local _, physicalHeight = GetPhysicalScreenSize()
+                if physicalHeight and physicalHeight > 0 then
+                    pixel = 768 / physicalHeight / (bar:GetEffectiveScale() or 1)
+                end
+            end
+            local tickHeight = math.max(1, math.floor((bar:GetHeight() or 18) * 0.1 / pixel + 0.5)) * pixel
+            local boundary = item.start + step
+            while boundary < item.goal and lines < 60 do
+                local x = (boundary - item.start) / range * width
+                if boundary <= count then
+                    lines = lines + 1
+                    local line = GetDivider(bar, lines)
+                    PlaceDivider(line, bar, x)
+                    line:SetColorTexture(0, 0, 0, 0.85)
+                    line:SetAlpha(1)
+                    line:Show()
+                else
+                    local shade = FUTURE_LINE_SHADE
+                    for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+                        lines = lines + 1
+                        local tick = GetDivider(bar, lines)
+                        PlaceDivider(tick, bar, x, edge, tickHeight)
+                        tick:SetColorTexture(READY_FILL[1] * shade, READY_FILL[2] * shade, READY_FILL[3] * shade, 1)
+                        tick:SetAlpha(1)
+                        tick:Show()
+                    end
+                end
+                boundary = boundary + step
+            end
+        end
+        if not craftable or craftable <= 0 then return end
         local from = math.max(count, item.start)
         local to = math.min(item.goal, from + craftable * (perCraftMade or 1))
         if to > from then
