@@ -901,19 +901,27 @@ end
 
 -- reason: said instead of "crafted" when something else finished the
 -- recipe's job (its appearance got collected).
-function AfterCraftDone(recipeID, reason)
+function AfterCraftDone(recipeID, reason, tries)
     if not recipeID then return end
     CraftLog("after-craft check " .. tostring(recipeID) .. (reason and (" (" .. reason .. ")") or ""))
-    if not reason then Safe("appearances", RemindToEquip)(recipeID) end
+    if not reason and not tries then Safe("appearances", RemindToEquip)(recipeID) end
     -- Counting down: the rule waits until no crafts are left.
     if not reason then
         local left = CraftsLeft(recipeID)
         if left and left > 0 then return end
         -- "Make until I have...": the rule waits until you have that many.
+        -- What you made can reach your bags a moment after the materials
+        -- leave them, so look again a few times before deciding.
         for _, item in pairs(trackedItems) do
             if item.recipeID == recipeID and not item.container and IsOutputBar(item)
                 and CraftsToTarget(item) > 0 then
                 CraftLog("after-craft waits: " .. CountItem(item) .. " of " .. tostring(item.goal))
+                if (tries or 0) < 4 then
+                    C_Timer.After(1, function()
+                        bagsDirty = true
+                        Safe("after crafting", AfterCraftDone)(recipeID, nil, (tries or 0) + 1)
+                    end)
+                end
                 return
             end
         end
