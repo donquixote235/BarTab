@@ -225,6 +225,7 @@ function CraftNow(item, amount)
     CraftLog("CraftRecipe " .. tostring(item.recipeID) .. " x" .. tostring(amount)
         .. " (craftable " .. tostring((GetCraftableCount(item.recipeID))) .. ", loaded silently: " .. tostring(silent.loaded ~= nil) .. ")")
     if silent.loaded then silent.keepUntil = GetTime() + SILENT_KEEP end
+    recentlyStopped[item.recipeID] = nil -- a new click: craft it again
     crafting = { id = item.recipeID, amount = amount, done = 0, last = GetTime() }
     local ok, err = pcall(C_TradeSkillUI.CraftRecipe, item.recipeID, amount)
     if not ok then
@@ -1443,14 +1444,24 @@ function CountdownMenuEntry(item)
     }
 end
 
--- A craft is starting that will bring the skill to a recipe's stop level:
--- an orange recipe always gives a point, so at one short of the level this
--- craft gets there. Stop the batch now and let this craft finish; waiting
--- for the skill-up would be too late, as the next craft has begun by then
--- (and addons can't cancel a craft in progress). Yellow and green recipes
--- don't always give a point, so those still stop on the skill-up.
+-- A craft is starting that may bring the skill to a recipe's stop level
+-- (one point short of it). Stop the batch now and let this craft finish;
+-- waiting for the skill-up is too late, as the next craft has begun by then
+-- (and addons can't cancel a craft in progress). An orange recipe always
+-- gives the point; a yellow or green one may not, and then a click carries
+-- on toward it.
+-- recentlyStopped: recipes a stop rule just ended (and may have untracked),
+-- so a batch the game carries on with anyway is stopped again.
+recentlyStopped = {}
+
 function OnCraftStarted(recipeID)
     NoteCraftStarted(recipeID)
+    local stoppedAt = recentlyStopped[recipeID]
+    if stoppedAt and GetTime() - stoppedAt < 20 then
+        CraftLog("batch of " .. tostring(recipeID) .. " carried on after its stop; stopping again")
+        EndBatch()
+        crafting = nil
+    end
     if not IsTrackedRecipe(recipeID) then return end
     -- A "Make until I have..." goal this craft will reach (a craft always
     -- makes its item): stop the batch now, while this is the last craft.
@@ -1476,20 +1487,40 @@ function OnCraftStarted(recipeID)
             end
         end
     end
+    -- Looked at now and again a moment into the craft: the point the last
+    -- craft gave can show up after this one has started, and stopping any
+    -- time before this craft ends still stops the next.
+    local cast = castStarts[recipeID]
+    CheckSkillStop(recipeID)
+    C_Timer.After(1, function()
+        if castStarts[recipeID] == cast then Safe("skill stop", CheckSkillStop)(recipeID) end
+    end)
+end
+
+skillStopSaid = {}
+
+function CheckSkillStop(recipeID)
+    if not IsTrackedRecipe(recipeID) then return end
     for _, item in pairs(trackedItems) do
         if item.recipeID == recipeID and not item.container and item.untilSkill then
             local skill, profession = GetProfessionSkill(item)
-            if skill and skill + 1 >= item.untilSkill and skill < item.untilSkill
-                and GetRecipeColor(recipeID) == "orange" then
+            if skill and skill + 1 >= item.untilSkill and skill < item.untilSkill then
                 local ours = crafting and crafting.id == recipeID
+                local batch = (ours and crafting.amount > crafting.done + 1) or IsRepeatingCraft()
                 if ours and crafting.amount > crafting.done + 1 then
                     crafting.amount = crafting.done + 1
                 end
-                if ours or IsRepeatingCraft() then
+                if batch and skillStopSaid[recipeID] ~= castStarts[recipeID] then
+                    skillStopSaid[recipeID] = castStarts[recipeID]
                     EndBatch()
-                    CraftLog("stopping after this craft of " .. tostring(recipeID) .. " (reaches " .. item.untilSkill .. ")")
-                    Print(("Stopping after this %s: it brings %s to %d."):format(DisplayName(item),
-                        profession or item.profession or "your skill", item.untilSkill))
+                    CraftLog("stopping after this craft of " .. tostring(recipeID) .. " (may reach " .. item.untilSkill .. ")")
+                    if GetRecipeColor(recipeID) == "orange" then
+                        Print(("Stopping after this %s: it brings %s to %d."):format(DisplayName(item),
+                            profession or item.profession or "your skill", item.untilSkill))
+                    else
+                        Print(("Stopping after this %s: it may bring %s to %d (if it doesn't, click the bar again)."):format(
+                            DisplayName(item), profession or item.profession or "your skill", item.untilSkill))
+                    end
                 end
             end
             return
@@ -1667,6 +1698,7 @@ function StopCraftingRecipe(recipeID, label, reason)
     end
     -- Also a batch still being cast after BarTab lost track of it.
     local casting = lastCraftRecipe == recipeID and CastingNow()
+    recentlyStopped[recipeID] = GetTime()
     if not (ours or repeating or casting) then return end
     EndBatch()
     crafting = nil
