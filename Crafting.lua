@@ -11366,19 +11366,35 @@ function QuestOffers()
     return settings.questOffers[key]
 end
 
--- What this character could make for a quest and isn't tracking yet:
--- { { name, need, recipeID } }.
+-- A recipe of this character's professions, learned or not, that makes
+-- the item: the recipe list notes every recipe of a profession you have, so
+-- one named for the item (Turtle Scale Breastplate) is found before you
+-- learn it. { recipeID, notLearned = true } or nil.
+function QuestRecipeFor(itemName)
+    local producer = FindProducer(itemName)
+    if producer and producer.recipeID then return { recipeID = producer.recipeID } end
+    local index = settings.recipeIndex and settings.recipeIndex[CharacterKey()]
+    local entry = index and itemName and index[string.lower(itemName)]
+    if entry and entry.recipeID and not IsRecipeLearned(entry.recipeID) then
+        return { recipeID = entry.recipeID, notLearned = true }
+    end
+    return nil
+end
+
+-- What this character could make for a quest (or could once it learns the
+-- recipe) and isn't tracking yet: { { name, need, recipeID, notLearned } }.
 function QuestCrafts(entry)
     local list = {}
     for _, wanted in ipairs(QuestItemObjectives(entry)) do
-        local producer = FindProducer(wanted.name)
+        local producer = QuestRecipeFor(wanted.name)
         if producer and producer.recipeID then
             local tracked = false
             for _, item in pairs(trackedItems) do
                 if item.recipeID == producer.recipeID and IsOutputBar(item) then tracked = true end
             end
             if not tracked and CountItem({ name = wanted.name, itemID = producer.itemID }) < wanted.need then
-                list[#list + 1] = { name = wanted.name, need = wanted.need, recipeID = producer.recipeID }
+                list[#list + 1] = { name = wanted.name, need = wanted.need, recipeID = producer.recipeID,
+                    notLearned = producer.notLearned }
             end
         end
     end
@@ -11393,25 +11409,46 @@ function OfferQuestCrafts(entry)
     if #crafts == 0 then return end
     offered[entry.questID] = true
     if not (StaticPopupDialogs and StaticPopup_Show) then return end
-    local parts = {}
-    for _, craft in ipairs(crafts) do parts[#parts + 1] = craft.need .. " " .. craft.name end
+    local parts, unlearned = {}, {}
+    for _, craft in ipairs(crafts) do
+        parts[#parts + 1] = craft.need .. " " .. craft.name
+        if craft.notLearned then unlearned[#unlearned + 1] = craft.name end
+    end
     StaticPopupDialogs.BARTAB_QUEST_CRAFTS = StaticPopupDialogs.BARTAB_QUEST_CRAFTS or {
         button1 = "Track them",
         button2 = NO or "No",
         OnAccept = function(_, data) if data then Safe("quest crafts", TrackQuestCrafts)(data) end end,
         timeout = 0, whileDead = true, hideOnEscape = true,
     }
-    StaticPopupDialogs.BARTAB_QUEST_CRAFTS.text = ("BarTab: %s wants %s, which you can make. Track %s?"):format(
+    local learnText = #unlearned == 0 and "which you can make"
+        or #unlearned == #crafts and "which you can make once you learn the recipe"
+        or ("which you can make (" .. JoinNames(unlearned, 3) .. " once you learn the recipe)")
+    StaticPopupDialogs.BARTAB_QUEST_CRAFTS.text = ("BarTab: %s wants %s, %s. Track %s?"):format(
         (entry.title or "This quest"):gsub("%%", "%%%%"), JoinNames(parts, 4):gsub("%%", "%%%%"),
-        #crafts == 1 and "it" or "them")
+        learnText:gsub("%%", "%%%%"), #crafts == 1 and "it" or "them")
     StaticPopup_Show("BARTAB_QUEST_CRAFTS", nil, nil, { questID = entry.questID, title = entry.title, crafts = crafts })
 end
 
+-- Each one a "Make until I have..." bar for the quest, untracked once you
+-- have them all (or when you turn the quest in). A recipe you haven't
+-- learned waits in Inactive, marked, until you do.
 function TrackQuestCrafts(data)
     for _, craft in ipairs(data.crafts) do
         MakeUntil(craft.recipeID, craft.need)
         for _, item in pairs(trackedItems) do
-            if item.recipeID == craft.recipeID and IsOutputBar(item) then item.forQuest = data.questID end
+            if item.recipeID == craft.recipeID and IsOutputBar(item) then
+                item.forQuest = data.questID
+                item.afterCraft = "untrack"
+                if craft.notLearned then
+                    item.notLearned, item.inactive = true, true
+                    item.recipeName = GetRecipeName(craft.recipeID) or item.label
+                    item.label = (item.recipeName or item.name) .. " (not learned)"
+                    local okWhere, where = pcall(RecipeSources, item.recipeName)
+                    if okWhere and where and where[1] then
+                        Print(item.recipeName .. ": not learned yet; " .. where[1] .. ".")
+                    end
+                end
+            end
         end
     end
     UpdateBars()
