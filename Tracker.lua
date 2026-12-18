@@ -759,16 +759,49 @@ function RecipeExtraCrafts(item)
     return extra or nil
 end
 
+-- A "Make until I have..." bar's crafts: { now = craftable as it stands,
+-- chain = making materials first too (Heavy Leather into Thick Leather),
+-- vendor = also buying what a vendor sells (thread) }, each at least the
+-- one before, capped at the crafts the bar still needs.
+VENDOR_SHORT_FILL = { 1, 0.55, 0.1 }
+function OutputCraftCounts(item)
+    makeableCache = makeableCache or {}
+    local key = "out:" .. tostring(item.recipeID)
+    if makeableCache[key] then return makeableCache[key] end
+    local now = GetCraftableCount(item.recipeID) or 0
+    local wanted = math.max(0, CraftsToTarget(item))
+    local function Most(vendorLater)
+        local function Can(n)
+            local vendor = vendorLater and {} or nil
+            return ChainFeasible(item.recipeID, n, {}, 0, { [item.recipeID] = true }, {}, item.profession, nil, vendor)
+        end
+        local low, high = 0, math.min(wanted, CHAIN_MOST)
+        while low < high do
+            local mid = math.floor((low + high + 1) / 2)
+            if Can(mid) then low = mid else high = mid - 1 end
+        end
+        return low
+    end
+    local counts = { now = math.min(now, wanted) }
+    local okChain, chain = pcall(Most, false)
+    counts.chain = math.max(counts.now, okChain and chain or 0)
+    local okVendor, vendor = pcall(Most, true)
+    counts.vendor = math.max(counts.chain, okVendor and vendor or 0)
+    makeableCache[key] = counts
+    return counts
+end
+
 function MakeableCount(item, count)
     if item.container then return 0 end
     local short = (item.goal or 0) - count
     if short <= 0 then return 0 end
     -- A "Make until I have..." bar counts what the recipe makes: what you
-    -- could make is the crafts your materials allow times what each makes.
+    -- could make is the crafts your materials allow (making materials
+    -- first too) times what each makes.
     if IsOutputBar(item) then
-        local craftable = GetCraftableCount(item.recipeID) or 0
+        local counts = OutputCraftCounts(item)
         local _, perCraft = GetRecipeOutput(item.recipeID)
-        return math.min(short, craftable * math.max(1, perCraft or 1))
+        return math.min(short, counts.chain * math.max(1, perCraft or 1))
     end
     makeableCache = makeableCache or {}
     if makeableCache[item] then return makeableCache[item] end
@@ -828,6 +861,34 @@ function UpdateMakeable(bar, item, count, itemKey)
         fill:Show()
     elseif bar.makeableFill then
         bar.makeableFill:Hide()
+    end
+    -- After it, in orange: what you could make if you bought the vendor
+    -- items it's short of (a "Make until I have..." bar).
+    local vendorMore = 0
+    if IsOutputBar(item) and range > 0 and count < item.goal then
+        local ok, counts = pcall(OutputCraftCounts, item)
+        if ok and counts and counts.vendor > counts.chain then
+            local _, perCraft = GetRecipeOutput(item.recipeID)
+            vendorMore = (counts.vendor - counts.chain) * math.max(1, perCraft or 1)
+        end
+    end
+    if vendorMore > 0 and width and width > 0 then
+        if not bar.vendorFill then
+            bar.vendorFill = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+            bar.vendorFill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        end
+        local from = math.min(item.goal, math.max(count, item.start) + makeable)
+        local to = math.min(item.goal, from + vendorMore)
+        local fill = bar.vendorFill
+        fill:SetVertexColor(VENDOR_SHORT_FILL[1], VENDOR_SHORT_FILL[2], VENDOR_SHORT_FILL[3])
+        fill:SetAlpha(MAKEABLE_ALPHA)
+        fill:ClearAllPoints()
+        fill:SetPoint("TOPLEFT", bar, "TOPLEFT", (from - item.start) / range * width, 0)
+        fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", (from - item.start) / range * width, 0)
+        fill:SetWidth(math.max(1, (to - from) / range * width))
+        fill:Show()
+    elseif bar.vendorFill then
+        bar.vendorFill:Hide()
     end
     -- Alert once when you go from short to able to make the rest (not the
     -- first time a bar is seen, e.g. at login).
@@ -952,6 +1013,11 @@ function RefreshBar(bar, item, includeName)
         if item.recBar then
             local ok, extra = pcall(RecipeExtraCrafts, item)
             if ok and extra then craftText = craftText .. " (+" .. extra .. ")" end
+        elseif IsOutputBar(item) then
+            local ok, counts = pcall(OutputCraftCounts, item)
+            if ok and counts and counts.chain > counts.now then
+                craftText = craftText .. " (+" .. (counts.chain - counts.now) .. ")"
+            end
         end
     end
     UpdateSegments(bar, item, count, craftable)
