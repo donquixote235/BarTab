@@ -4517,7 +4517,14 @@ function GetShortages(forAuction, sold)
         for recipeID, recipeBars in pairs(bars) do
             local crafts
             for _, bar in pairs(recipeBars) do
-                if not IsSold(bar.name, ItemIDFor(bar)) then
+                if IsOutputBar(bar) then
+                    -- "Make until I have...": the crafts your materials (and
+                    -- those you'd make first) would cover with the vendor
+                    -- items bought.
+                    local okCounts, counts = pcall(OutputCraftCounts, bar)
+                    local covered = okCounts and counts and counts.vendor or 0
+                    if not crafts or covered < crafts then crafts = covered end
+                elseif not IsSold(bar.name, ItemIDFor(bar)) then
                     local perCraft = GetReagentQuantity(recipeID, bar.name)
                     if perCraft and perCraft > 0 then
                         -- What you have, plus what you could make of it
@@ -4559,7 +4566,15 @@ function GetShortages(forAuction, sold)
                 short[key] = (short[key] or 0) + missing
                 names[key] = item.name
             end
-            if item.recipeID then
+            if item.recipeID and IsOutputBar(item) then
+                -- "Make until I have...": its ingredients have no bars; the
+                -- crafts still to go size them (thread for 2 Turtle Scale
+                -- Breastplates).
+                barMaterials[item.recipeID] = barMaterials[item.recipeID] or {}
+                local okTarget, crafts = pcall(CraftsToTarget, item)
+                crafts = okTarget and crafts or 0
+                if crafts > (plannedCrafts[item.recipeID] or 0) then plannedCrafts[item.recipeID] = crafts end
+            elseif item.recipeID then
                 barMaterials[item.recipeID] = barMaterials[item.recipeID] or {}
                 barMaterials[item.recipeID][key] = true
                 local perCraft = GetReagentQuantity(item.recipeID, item.name)

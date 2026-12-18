@@ -2,6 +2,7 @@
 
 ## 1.60.1.28
 
+- Fixed: vendors didn't offer the thread (or other vendor items) for "Make until I have..." bars, since those recipes have no ingredient bars to count from. They're counted for the crafts the bar still needs (with "only buy when ready", the crafts your other materials cover). The bank and shopping lists count their ingredients the same way.
 - Crafts for quests: a quest that wants items you can make ("Bring 2 Turtle Scale Breastplates, 2 Turtle Scale Gloves...") offers to track them as "Make until I have..." bars, sized to what it asks, when you accept it (or at login, for quests already in your log). They're untracked once you have them all (or when you turn the quest in). A recipe of one of your professions that you haven't learned yet is offered too: its bar waits in Inactive, marked "not learned", until you learn it, and the chat says where (a trainer or vendor you've seen). "Offer recipes for quest items" on the Features tab turns it off.
 - "Make until I have..." bars share what you carry in list order, materials they'd make first included: a bar lower down (Turtle Scale Gloves) no longer counts Heavy Leather a bar above it (Turtle Scale Breastplate) would turn into Thick Leather.
 - "Make until I have..." bars show crafts you'd get to by making materials now (Heavy Leather into Thick Leather) as a blue stretch and "Crafts: 0 (+1)", even when the craft itself also waits on a vendor item; crafts your materials cover but for a vendor item stay orange, before them.
