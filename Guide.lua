@@ -15,6 +15,10 @@ GUIDE_PAGES = {
         title = "What's new",
         -- One line each, joined once (a long chain of .. nests too deep for Lua).
         text = table.concat({
+            H("New in 1.60.1.30: skill goals that finish the job") .. "\n\n",
+            B .. "\"Make until I reach...\": Shift-click crafts all your materials allow and stops at the level; the last point is made one craft at a time.\n",
+            B .. "Recipe names line up: gray recipes get a gray dash, and ones whose color isn't known yet a blank space.\n",
+            B .. "Hovering a bar notes the skill-up colors of all its profession's tracked recipes.\n\n",
             H("New in 1.60.1.29: a sound for each craft you gather toward") .. "\n\n",
             B .. "\"Sound when I can make another\" (Features tab) plays when what you gather makes one more of something your bars need, like 6 Heavy Leather for a Thick Leather.\n",
             B .. "BarTab's tooltips have a solid background.\n",

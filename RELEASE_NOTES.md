@@ -1,12 +1,13 @@
-# BarTab 1.60.1.29: a sound for each craft you gather toward
+# BarTab 1.60.1.30: skill goals that finish the job
 
 A /reload is enough after installing; no new files this time.
 
 ## New
 
-- **Sound when I can make another** (Features tab, Alerts and sounds; off by default): a short sound and a chat line when what you gather makes one more of something your bars need, like 6 Heavy Leather for another Thick Leather. It uses the sound you picked for crafting stations.
-- **Solid tooltips:** BarTab's tooltips no longer let what's under them show through.
+- **"Make until I reach..." gets you there:** Shift-click crafts as many as your materials allow and stops at the level. One point short with a yellow or green recipe, BarTab says "Almost there" and makes the rest one at a time, checking your skill after each, so it never crafts past the level.
+- **Recipe names line up:** gray recipes get a light gray dash, and recipes whose color isn't known yet an empty space, each as wide as the skill-up arrows.
+- **Arrows on a new computer:** hovering any bar of a profession notes the colors of all its tracked recipes, without opening the window.
 
 ## Fixed
 
-- Changing a one-craft recipe to "Make until I have..." moved it to the bottom of your list; it keeps its place now.
+- A "Make until I reach..." batch could craft one past the level.

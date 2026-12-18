@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.60.1.30
+
+- "Make until I reach...": Shift-click crafts as many as your materials allow, and the batch stops at the level. It used to craft one per point still needed, which fell short when yellow or green crafts gave no point (15 crafts from 225 reached 232).
+- Fixed: a "Make until I reach..." batch could craft past the level, since the last point can show up after the next craft has started. The craft one point short now ends the batch. With a yellow or green recipe, which may not give that point, BarTab says "Almost there" once and makes the rest one at a time, checking your skill after each, until you reach the level or run out of materials.
+- Skill-up arrows on a new computer, or after skill-ups: hovering any bar of a profession (which loads it quietly, ready for a click) notes the colors of all its tracked recipes, Inactive ones too, without opening the window.
+- Recipe names line up: a gray recipe (no skill-ups) gets a light gray dash, with the same drop shadow as the name, and a recipe whose color isn't known yet an empty space, each as wide as the arrows.
+
 ## 1.60.1.29
 
 - "Sound when I can make another" (Features tab, Alerts and sounds; off by default): a short sound and a chat line when what you gather makes one more of something your bars need: 6 Heavy Leather is another Thick Leather for a recipe that uses it ("You can make another: Thick Leather (2)."). It sounds only when the number goes up, at most once every 3 seconds, with the sound picked for crafting stations.
