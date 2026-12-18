@@ -50,6 +50,22 @@ end
 function ShowSolidTip(tip)
     tip = tip or GameTooltip
     tip:Show()
+    -- A solid layer under the tooltip's own background (some clients and
+    -- skins draw it see-through whatever its color says), inside the border.
+    if not tip.barTabUnder and tip.CreateTexture then
+        local okTex, under = pcall(tip.CreateTexture, tip, nil, "BACKGROUND", nil, -8)
+        if okTex and under then
+            under:SetColorTexture(0.02, 0.02, 0.04, 1)
+            under:SetPoint("TOPLEFT", tip, "TOPLEFT", 3, -3)
+            under:SetPoint("BOTTOMRIGHT", tip, "BOTTOMRIGHT", -3, 3)
+            tip.barTabUnder = under
+        end
+    end
+    if tip.barTabUnder then tip.barTabUnder:Show() end
+    if not tip.barTabUnderHook and tip.HookScript then
+        tip.barTabUnderHook = true
+        tip:HookScript("OnHide", function(self) if self.barTabUnder then self.barTabUnder:Hide() end end)
+    end
     local okFind, get, set = pcall(TipCenter, tip)
     if not okFind or not get then return end
     local ok, r, g, b, a = pcall(get)
