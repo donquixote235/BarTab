@@ -11424,14 +11424,25 @@ function QuestCrafts(entry)
     return list
 end
 
+-- Quests waiting for the window while another one shows (two picked up at
+-- once): asked one after another.
+questOfferQueue = {}
+
 function OfferQuestCrafts(entry)
     if settings.questRecipes == false then return end
     local offered = QuestOffers()
     if offered[entry.questID] then return end
     local crafts = QuestCrafts(entry)
     if #crafts == 0 then return end
-    offered[entry.questID] = true
     if not (StaticPopupDialogs and StaticPopup_Show) then return end
+    if StaticPopup_Visible and StaticPopup_Visible("BARTAB_QUEST_CRAFTS") then
+        for _, waiting in ipairs(questOfferQueue) do
+            if waiting.questID == entry.questID then return end
+        end
+        questOfferQueue[#questOfferQueue + 1] = entry
+        return
+    end
+    offered[entry.questID] = true
     local parts, unlearned = {}, {}
     for _, craft in ipairs(crafts) do
         parts[#parts + 1] = craft.need .. " " .. craft.name
@@ -11441,6 +11452,13 @@ function OfferQuestCrafts(entry)
         button1 = "Track them",
         button2 = NO or "No",
         OnAccept = function(_, data) if data then Safe("quest crafts", TrackQuestCrafts)(data) end end,
+        -- The next quest waiting, once this one's answered.
+        OnHide = function()
+            C_Timer.After(0.2, function()
+                local nextEntry = table.remove(questOfferQueue, 1)
+                if nextEntry then Safe("quest crafts", OfferQuestCrafts)(nextEntry) end
+            end)
+        end,
         timeout = 0, whileDead = true, hideOnEscape = true,
     }
     local learnText = #unlearned == 0 and "which you can make"
@@ -11481,9 +11499,8 @@ function CheckQuestCrafts(questID)
     if settings.questRecipes == false then return end
     for _, entry in ipairs(QuestLogEntries()) do
         if not questID or entry.questID == questID then
+            -- (More than one waits its turn.)
             OfferQuestCrafts(entry)
-            -- One window at a time.
-            if StaticPopup_Visible and StaticPopup_Visible("BARTAB_QUEST_CRAFTS") then return end
         end
     end
 end
@@ -11506,7 +11523,7 @@ function QuestTurnedIn(questID)
 end
 
 questCraftWatcher = CreateFrame("Frame")
-for _, questEvent in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "PLAYER_LOGIN" }) do
+for _, questEvent in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LOGIN" }) do
     pcall(questCraftWatcher.RegisterEvent, questCraftWatcher, questEvent)
 end
 questCraftWatcher:SetScript("OnEvent", function(_, event, arg1, arg2)
@@ -11519,5 +11536,90 @@ questCraftWatcher:SetScript("OnEvent", function(_, event, arg1, arg2)
         C_Timer.After(1, function() Safe("quest crafts", CheckQuestCrafts)(questID) end)
     elseif event == "QUEST_TURNED_IN" then
         Safe("quest crafts", QuestTurnedIn)(arg1)
+    elseif event == "QUEST_REMOVED" then
+        -- Abandoned (or turned in): it may ask again if you pick it up again.
+        if arg1 and settings.questOffers then QuestOffers()[arg1] = nil end
+    end
+end)
+
+-- An icon beside each quest's tracking checkbox in the quest log, for a
+-- quest that wants items you can make (or could, once you learn the
+-- recipe) that aren't tracked yet: click to track them. Works with the map's
+-- quest list; checked whenever it redraws.
+local function QuestRowIcon(row)
+    local icon = row.barTabQuestIcon
+    if icon then return icon end
+    icon = CreateFrame("Button", nil, row)
+    icon:SetSize(16, 16)
+    icon:SetNormalTexture("Interface\\Icons\\Trade_LeatherWorking")
+    icon:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    icon:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("BarTab: track for this quest")
+        for _, craft in ipairs(self.crafts or {}) do
+            GameTooltip:AddLine(craft.need .. " " .. craft.name .. (craft.notLearned and " (not learned yet)" or ""), 1, 1, 1)
+        end
+        GameTooltip:AddLine("Click to track them; they're untracked once you have them all.", 0.7, 0.7, 0.7, true)
+        GameTooltip:Show()
+    end)
+    icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    icon:SetScript("OnClick", function(self)
+        if not self.crafts or #self.crafts == 0 then return end
+        QuestOffers()[self.questID] = true
+        Safe("quest crafts", TrackQuestCrafts)({ questID = self.questID, crafts = self.crafts })
+        self:Hide()
+    end)
+    row.barTabQuestIcon = icon
+    return icon
+end
+
+function UpdateQuestLogIcons()
+    local contents = QuestScrollFrame and QuestScrollFrame.Contents
+    if not (contents and contents.GetChildren) then return end
+    for _, row in ipairs({ contents:GetChildren() }) do
+        local questID = row.questID
+        local check = row.Checkbox or row.CheckBox or row.Check
+        if questID and check and row:IsShown() and settings.questRecipes ~= false then
+            local ok, crafts = pcall(QuestCrafts, { questID = questID })
+            local icon = QuestRowIcon(row)
+            if ok and crafts and #crafts > 0 then
+                icon.questID, icon.crafts = questID, crafts
+                icon:ClearAllPoints()
+                icon:SetPoint("RIGHT", check, "LEFT", -2, 0)
+                icon:Show()
+            else
+                icon:Hide()
+            end
+        elseif row.barTabQuestIcon then
+            row.barTabQuestIcon:Hide()
+        end
+    end
+end
+
+-- The quest log can load after BarTab: hook it once it's there.
+local questIconsHooked = false
+function HookQuestLogIcons()
+    if questIconsHooked or not hooksecurefunc then return end
+    if type(_G.QuestLogQuests_Update) == "function" then
+        questIconsHooked = pcall(hooksecurefunc, "QuestLogQuests_Update", function()
+            Safe("quest icons", UpdateQuestLogIcons)()
+        end)
+    end
+    if QuestScrollFrame and QuestScrollFrame.HookScript and not QuestScrollFrame.barTabHooked then
+        QuestScrollFrame.barTabHooked = true
+        QuestScrollFrame:HookScript("OnShow", function()
+            C_Timer.After(0.1, function() Safe("quest icons", UpdateQuestLogIcons)() end)
+        end)
+    end
+end
+HookQuestLogIcons()
+questIconWatcher = CreateFrame("Frame")
+pcall(questIconWatcher.RegisterEvent, questIconWatcher, "ADDON_LOADED")
+pcall(questIconWatcher.RegisterEvent, questIconWatcher, "QUEST_LOG_UPDATE")
+questIconWatcher:SetScript("OnEvent", function(_, event)
+    if event == "ADDON_LOADED" then
+        HookQuestLogIcons()
+    elseif QuestScrollFrame and QuestScrollFrame.IsVisible and QuestScrollFrame:IsVisible() then
+        Safe("quest icons", UpdateQuestLogIcons)()
     end
 end)
