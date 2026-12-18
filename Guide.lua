@@ -13,92 +13,95 @@ local B = "  - "                                                   -- a bullet
 GUIDE_PAGES = {
     {
         title = "What's new",
-        text = H("New in 1.60.1.28: Make until I have..., and crafts for quests") .. "\n\n"
-            .. B .. "A quest that wants items you can make offers to track them; the BarTab icon in the quest log tracks any it missed.\n"
-            .. B .. "\"Make until I have...\" bars show what you can make, what waits on a vendor item, the next craft's progress and craft marks.\n"
-            .. B .. "Their tooltip lists ingredients for every craft still to go.\n\n"
-            .. H("New in 1.60.1.27: whole recipes, bank characters and cooldowns") .. "\n\n"
-            .. B .. "Tracking a recipe tracks all of it; right-click its bar to watch just one ingredient.\n"
-            .. B .. "Choose a bank character (Characters settings) for materials and recipes nobody needs.\n"
-            .. B .. "BarTab buttons at the bank and mailbox open its windows whenever there's something to do.\n"
-            .. B .. C("/bartab cooldowns") .. " lists profession cooldowns on all your characters; a login line says what's ready.\n"
-            .. B .. "Posting an auction that your crafts still need asks first.\n\n"
-            .. H("New in 1.60.1.26: tidier drop counts and tooltips") .. "\n\n"
-            .. B .. "In " .. C("/bartab drops") .. ", fishing is grouped by zone and subzone; click a heading to fold it, or tick Collapse all.\n"
-            .. B .. "Vein and herb tooltips are narrower: each drop chance is on its own line.\n\n"
-            .. H("New in 1.60.1.25: features tab and tool offers") .. "\n\n"
-            .. B .. "A Features tab in the settings turns each optional feature on or off.\n"
-            .. B .. "A vendor selling a profession tool you need and don't have offers to buy it.\n"
-            .. B .. "\"Make until I have...\" bars now alert when you can make the rest.\n\n"
-            .. H("New in 1.60.1.24: fewer clicks") .. "\n\n"
-            .. B .. "The sell, mail and put-away windows stay closed when everything on them is something you've unticked.\n"
-            .. B .. "The craft key needs fewer presses, and Untrack on a recipe bar removes the whole recipe.\n\n"
-            .. H("New in 1.60.1.23: drop counts and fishing") .. "\n\n"
-            .. B .. C("/bartab drops") .. " lists everything counted from gathering, looting and fishing, by category, search or character, with Reset buttons.\n"
-            .. B .. "Fishing is counted by zone, subzone and pool, and fish are marked freshwater or saltwater.\n\n"
-            .. H("New in 1.60.1.22: drop chances and where to get it") .. "\n\n"
-            .. B .. "Hovering a vein shows the chance of each drop your bars need and about how many more veins it'll take; creatures you've looted show what they dropped for you.\n"
-            .. B .. "A bar's tooltip lists where its material comes from, best first. " .. C("/bartab drops reset") .. " forgets the counts.\n\n"
-            .. H("New in 1.60.1.21: nodes, sounds and asking your alts") .. "\n\n"
-            .. B .. "Hover an ore vein or herb in the world to see what your bars need of what it drops.\n"
-            .. B .. "Right-click a recipe in your profession window to ask another character to craft it.\n"
-            .. B .. "An optional sound when you reach a station you can craft at (Settings > Crafting), and a gray tag naming vendor items a bar still needs.\n\n"
-            .. H("New in 1.60.1.20: craft requests and crafting stations") .. "\n\n"
-            .. B .. C("/bartab request") .. " lists what your other characters can craft; ask one to make something, and they get a bar for it and mail it when made. Each character shows what waits on them; hover a name for details.\n"
-            .. B .. "A bar gets a glowing gold border when a click would craft it where you stand, and names a missing station or tool (\"Anvil\") in red; the tooltip lists each requirement.\n"
-            .. B .. "Right-click the minimap button for a menu of BarTab's windows.\n\n"
-            .. H("New in 1.60.1.19: craft priority") .. "\n\n"
-            .. B .. "Recipes sharing a material get it in priority order; tooltips show where each stands. Right-click a bar for More > Change priority, or " .. C("/bartab priority") .. " for the full list.\n"
-            .. B .. "What a higher-priority recipe holds shows striped on the bar; right-click for \"Craft anyway\". \"Crafts you can make now go first\" is in Crafting settings.\n\n"
-            .. H("New in 1.60.1.18: the restock window") .. "\n\n"
-            .. B .. C("/bartab restock") .. " (or \"Restock list...\" on the Crafting heading's right-click menu) opens a window of what your bars are short of and where to get it, with Ask... and auction house Search buttons. It updates as your bags change.\n"
-            .. B .. "Putting away into a full bank reports only what went in.\n\n"
-            .. H("New in 1.60.1.17: restocking") .. "\n\n"
-            .. B .. C("/bartab restock") .. " lists what your bars are short of and where to get it: your bank, your other characters, making it, gathering it, a vendor or the auction house.\n"
-            .. B .. C("/bartab ask") .. " asks your other characters for what they have; they're offered it at their next mailbox or bank.\n"
-            .. B .. "Tidier right-click menus, with Rules, Track more and More submenus.\n\n"
-            .. H("New in 1.60.1.16: where your crafts go") .. "\n\n"
-            .. B .. "At a vendor, BarTab offers to sell skill-up crafts nothing needs (" .. C("/bartab sell") .. "): common quality only unless you ask, with \"Keep a stack of each\".\n"
-            .. B .. "Crafted greens go to your character with Enchanting, in the mail window.\n"
-            .. B .. "The mail window remembers what you untick; \"Mail all\" is for that time only.\n\n"
-            .. H("New in 1.60.1.15: mail and bank, both ways") .. "\n\n"
-            .. B .. "At a mailbox, BarTab offers to take everything from letters your other characters sent with BarTab (" .. C("/bartab mail take") .. ").\n"
-            .. B .. "At the bank, it offers to put away materials none of your bars use; the take-out and put-away windows let you untick items (remembered) or change amounts.\n"
-            .. B .. "\"Until I reach a skill level...\" resizes a recipe's bars and counts them down as you skill up. BarTab warns when your bags are nearly full.\n\n"
-            .. H("New in 1.60.1.14: your characters, your way") .. "\n\n"
-            .. B .. "A Characters tab in the settings, with per-character choices marked \"(this character)\".\n"
-            .. B .. "The mail window lets you untick items and change amounts, and offers recipes to the character who can learn them; the bank offers what your other characters need.\n"
-            .. B .. C("/bartab session") .. " sums up what you've crafted, gathered and spent; right-click a recipe in the profession window for \"Track in BarTab\".\n\n"
-            .. H("New in 1.60.1.13: smarter sharing") .. "\n\n"
-            .. B .. "One bar per recipe is the default layout; tracking a new recipe ticks every ingredient but vials and thread.\n"
-            .. B .. "Your other characters' needs go one step down (Copper Ore for the Copper Bar they can smelt), and you keep what you'd smelt yourself.\n"
-            .. B .. "Recipe bars share what you carry in list order, like ingredient bars.\n\n"
-            .. H("New in 1.60.1.12: whole recipes") .. "\n\n"
-            .. B .. "Right-click a recipe bar for \"Track more\".\n"
-            .. B .. "Your other characters' needs count every ingredient of their tracked recipes, bars or not.\n"
-            .. B .. "Making materials first says what's still missing; mail sends one stack per item where it can.\n\n"
-            .. H("New in 1.60.1.11: bar layouts") .. "\n\n"
-            .. B .. "Right-click a profession's heading to show its recipes as one bar per ingredient, per material (" .. C("Peacebloom 2 / 3") .. ") or per recipe (" .. C("Minor Mana Potion: 1 / 3 materials") .. "). Alt-click a material bar to craft everything that's ready.\n"
-            .. B .. "Vendor-bought ingredients (vials, thread) are left off recipe bars; BarTab still buys them for you.\n"
-            .. B .. "\"Send letters in one press\" (Characters settings): Mail sends the first letter, your craft key each one after. \"Mail all I have of each\" sends everything spare.\n\n"
-            .. H("New in 1.60.1.10: shopping for your other characters") .. "\n\n"
-            .. B .. "Tick \"Show what my other characters need\" (Characters settings) for bars of what your other characters' bars are short of and this character can get (" .. C("Copper Ore for [Alt]") .. "). At login, BarTab says what you're already carrying for them; mail it at a mailbox.\n"
-            .. B .. "The profit window fills itself in while item details arrive, and says whose gathering skill makes a material free (" .. C("from [Alt]'s Mining") .. ").\n\n"
-            .. H("New in 1.60.1.9: your other characters") .. "\n\n"
-            .. B .. "The profit window includes recipes your other characters know (marked with who), counts their gathering skills, and has a Profession dropdown for any profession your characters know.\n"
-            .. B .. "\"Missing\" messages and bar tooltips say which character can make a material and who has some.\n"
-            .. B .. "At a mailbox, BarTab offers to mail your other characters what their bars need and you have spare (" .. C("/bartab mail") .. ").\n"
-            .. B .. "The profit and what-to-craft-next lists update as soon as you change a setting.\n\n"
-            .. H("New in 1.60.1.8") .. "\n\n"
-            .. B .. "This guide (" .. C("/bartab guide") .. "), with a section for each part of BarTab.\n"
-            .. B .. "Recipe difficulty next to bar names: the profession window's skill-up arrows, or the name in the recipe's color (Display settings).\n"
-            .. B .. "The profession window's Track Recipe checkbox can track the recipe in BarTab instead of the game's own tracking (Recipes settings).\n"
-            .. B .. "\"Only buy for crafts your bars cover\" counts what chain crafting could make, too, so the vendor offers thread for the whole batch.\n\n"
-            .. H("New in 1.60.1.7") .. "\n\n"
-            .. B .. "Chain crafting: a click makes missing materials first, then the recipe.\n"
-            .. B .. "A lighter \"could make\" stretch on material bars, with an alert when your bags hold enough for the rest.\n"
-            .. B .. "Bank withdraw, and a Shopping tab in the settings.\n\n"
-            .. "The full list of changes is in CHANGELOG.md in the addon's folder.",
+        -- One line each, joined once (a long chain of .. nests too deep for Lua).
+        text = table.concat({
+            H("New in 1.60.1.28: Make until I have..., and crafts for quests") .. "\n\n",
+            B .. "A quest that wants items you can make offers to track them; the BarTab icon in the quest log tracks any it missed.\n",
+            B .. "\"Make until I have...\" bars show what you can make, what waits on a vendor item, the next craft's progress and craft marks.\n",
+            B .. "Their tooltip lists ingredients for every craft still to go.\n\n",
+            H("New in 1.60.1.27: whole recipes, bank characters and cooldowns") .. "\n\n",
+            B .. "Tracking a recipe tracks all of it; right-click its bar to watch just one ingredient.\n",
+            B .. "Choose a bank character (Characters settings) for materials and recipes nobody needs.\n",
+            B .. "BarTab buttons at the bank and mailbox open its windows whenever there's something to do.\n",
+            B .. C("/bartab cooldowns") .. " lists profession cooldowns on all your characters; a login line says what's ready.\n",
+            B .. "Posting an auction that your crafts still need asks first.\n\n",
+            H("New in 1.60.1.26: tidier drop counts and tooltips") .. "\n\n",
+            B .. "In " .. C("/bartab drops") .. ", fishing is grouped by zone and subzone; click a heading to fold it, or tick Collapse all.\n",
+            B .. "Vein and herb tooltips are narrower: each drop chance is on its own line.\n\n",
+            H("New in 1.60.1.25: features tab and tool offers") .. "\n\n",
+            B .. "A Features tab in the settings turns each optional feature on or off.\n",
+            B .. "A vendor selling a profession tool you need and don't have offers to buy it.\n",
+            B .. "\"Make until I have...\" bars now alert when you can make the rest.\n\n",
+            H("New in 1.60.1.24: fewer clicks") .. "\n\n",
+            B .. "The sell, mail and put-away windows stay closed when everything on them is something you've unticked.\n",
+            B .. "The craft key needs fewer presses, and Untrack on a recipe bar removes the whole recipe.\n\n",
+            H("New in 1.60.1.23: drop counts and fishing") .. "\n\n",
+            B .. C("/bartab drops") .. " lists everything counted from gathering, looting and fishing, by category, search or character, with Reset buttons.\n",
+            B .. "Fishing is counted by zone, subzone and pool, and fish are marked freshwater or saltwater.\n\n",
+            H("New in 1.60.1.22: drop chances and where to get it") .. "\n\n",
+            B .. "Hovering a vein shows the chance of each drop your bars need and about how many more veins it'll take; creatures you've looted show what they dropped for you.\n",
+            B .. "A bar's tooltip lists where its material comes from, best first. " .. C("/bartab drops reset") .. " forgets the counts.\n\n",
+            H("New in 1.60.1.21: nodes, sounds and asking your alts") .. "\n\n",
+            B .. "Hover an ore vein or herb in the world to see what your bars need of what it drops.\n",
+            B .. "Right-click a recipe in your profession window to ask another character to craft it.\n",
+            B .. "An optional sound when you reach a station you can craft at (Settings > Crafting), and a gray tag naming vendor items a bar still needs.\n\n",
+            H("New in 1.60.1.20: craft requests and crafting stations") .. "\n\n",
+            B .. C("/bartab request") .. " lists what your other characters can craft; ask one to make something, and they get a bar for it and mail it when made. Each character shows what waits on them; hover a name for details.\n",
+            B .. "A bar gets a glowing gold border when a click would craft it where you stand, and names a missing station or tool (\"Anvil\") in red; the tooltip lists each requirement.\n",
+            B .. "Right-click the minimap button for a menu of BarTab's windows.\n\n",
+            H("New in 1.60.1.19: craft priority") .. "\n\n",
+            B .. "Recipes sharing a material get it in priority order; tooltips show where each stands. Right-click a bar for More > Change priority, or " .. C("/bartab priority") .. " for the full list.\n",
+            B .. "What a higher-priority recipe holds shows striped on the bar; right-click for \"Craft anyway\". \"Crafts you can make now go first\" is in Crafting settings.\n\n",
+            H("New in 1.60.1.18: the restock window") .. "\n\n",
+            B .. C("/bartab restock") .. " (or \"Restock list...\" on the Crafting heading's right-click menu) opens a window of what your bars are short of and where to get it, with Ask... and auction house Search buttons. It updates as your bags change.\n",
+            B .. "Putting away into a full bank reports only what went in.\n\n",
+            H("New in 1.60.1.17: restocking") .. "\n\n",
+            B .. C("/bartab restock") .. " lists what your bars are short of and where to get it: your bank, your other characters, making it, gathering it, a vendor or the auction house.\n",
+            B .. C("/bartab ask") .. " asks your other characters for what they have; they're offered it at their next mailbox or bank.\n",
+            B .. "Tidier right-click menus, with Rules, Track more and More submenus.\n\n",
+            H("New in 1.60.1.16: where your crafts go") .. "\n\n",
+            B .. "At a vendor, BarTab offers to sell skill-up crafts nothing needs (" .. C("/bartab sell") .. "): common quality only unless you ask, with \"Keep a stack of each\".\n",
+            B .. "Crafted greens go to your character with Enchanting, in the mail window.\n",
+            B .. "The mail window remembers what you untick; \"Mail all\" is for that time only.\n\n",
+            H("New in 1.60.1.15: mail and bank, both ways") .. "\n\n",
+            B .. "At a mailbox, BarTab offers to take everything from letters your other characters sent with BarTab (" .. C("/bartab mail take") .. ").\n",
+            B .. "At the bank, it offers to put away materials none of your bars use; the take-out and put-away windows let you untick items (remembered) or change amounts.\n",
+            B .. "\"Until I reach a skill level...\" resizes a recipe's bars and counts them down as you skill up. BarTab warns when your bags are nearly full.\n\n",
+            H("New in 1.60.1.14: your characters, your way") .. "\n\n",
+            B .. "A Characters tab in the settings, with per-character choices marked \"(this character)\".\n",
+            B .. "The mail window lets you untick items and change amounts, and offers recipes to the character who can learn them; the bank offers what your other characters need.\n",
+            B .. C("/bartab session") .. " sums up what you've crafted, gathered and spent; right-click a recipe in the profession window for \"Track in BarTab\".\n\n",
+            H("New in 1.60.1.13: smarter sharing") .. "\n\n",
+            B .. "One bar per recipe is the default layout; tracking a new recipe ticks every ingredient but vials and thread.\n",
+            B .. "Your other characters' needs go one step down (Copper Ore for the Copper Bar they can smelt), and you keep what you'd smelt yourself.\n",
+            B .. "Recipe bars share what you carry in list order, like ingredient bars.\n\n",
+            H("New in 1.60.1.12: whole recipes") .. "\n\n",
+            B .. "Right-click a recipe bar for \"Track more\".\n",
+            B .. "Your other characters' needs count every ingredient of their tracked recipes, bars or not.\n",
+            B .. "Making materials first says what's still missing; mail sends one stack per item where it can.\n\n",
+            H("New in 1.60.1.11: bar layouts") .. "\n\n",
+            B .. "Right-click a profession's heading to show its recipes as one bar per ingredient, per material (" .. C("Peacebloom 2 / 3") .. ") or per recipe (" .. C("Minor Mana Potion: 1 / 3 materials") .. "). Alt-click a material bar to craft everything that's ready.\n",
+            B .. "Vendor-bought ingredients (vials, thread) are left off recipe bars; BarTab still buys them for you.\n",
+            B .. "\"Send letters in one press\" (Characters settings): Mail sends the first letter, your craft key each one after. \"Mail all I have of each\" sends everything spare.\n\n",
+            H("New in 1.60.1.10: shopping for your other characters") .. "\n\n",
+            B .. "Tick \"Show what my other characters need\" (Characters settings) for bars of what your other characters' bars are short of and this character can get (" .. C("Copper Ore for [Alt]") .. "). At login, BarTab says what you're already carrying for them; mail it at a mailbox.\n",
+            B .. "The profit window fills itself in while item details arrive, and says whose gathering skill makes a material free (" .. C("from [Alt]'s Mining") .. ").\n\n",
+            H("New in 1.60.1.9: your other characters") .. "\n\n",
+            B .. "The profit window includes recipes your other characters know (marked with who), counts their gathering skills, and has a Profession dropdown for any profession your characters know.\n",
+            B .. "\"Missing\" messages and bar tooltips say which character can make a material and who has some.\n",
+            B .. "At a mailbox, BarTab offers to mail your other characters what their bars need and you have spare (" .. C("/bartab mail") .. ").\n",
+            B .. "The profit and what-to-craft-next lists update as soon as you change a setting.\n\n",
+            H("New in 1.60.1.8") .. "\n\n",
+            B .. "This guide (" .. C("/bartab guide") .. "), with a section for each part of BarTab.\n",
+            B .. "Recipe difficulty next to bar names: the profession window's skill-up arrows, or the name in the recipe's color (Display settings).\n",
+            B .. "The profession window's Track Recipe checkbox can track the recipe in BarTab instead of the game's own tracking (Recipes settings).\n",
+            B .. "\"Only buy for crafts your bars cover\" counts what chain crafting could make, too, so the vendor offers thread for the whole batch.\n\n",
+            H("New in 1.60.1.7") .. "\n\n",
+            B .. "Chain crafting: a click makes missing materials first, then the recipe.\n",
+            B .. "A lighter \"could make\" stretch on material bars, with an alert when your bags hold enough for the rest.\n",
+            B .. "Bank withdraw, and a Shopping tab in the settings.\n\n",
+            "The full list of changes is in CHANGELOG.md in the addon's folder.",
+        }),
     },
     {
         title = "Getting started",
