@@ -2,6 +2,7 @@
 
 ## 1.60.1.28
 
+- A "Make until I have..." bar's tooltip lists its ingredients for every craft still to go, after what recipes above it in your list take: "Turtle Scale: 14 / 48 (34 short; 24 held by recipes above)".
 - Fixed: the lines and ticks between crafts were hidden under the stripes of held materials; they're drawn above them now (and below the bar's text).
 - "Make until I have..." bars mark each craft, like other bars: a line between crafts you've made, short ticks at the top and bottom edges for the ones ahead (one mark on a bar of 2).
 - "Can't craft ... yet" on a "Make until I have..." bar also says what the rest of the bar is short of: "Can't craft Turtle Scale Bracers yet: missing Heavy Silken Thread (0/1). For all 2, also 1 Turtle Scale."

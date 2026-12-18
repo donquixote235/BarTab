@@ -404,12 +404,36 @@ function ShowBarTooltip(owner)
             GameTooltip:AddLine(("Your bags hold enough to make %d more (the lighter part of the bar)."):format(more),
                 0.6, 0.85, 1, true)
         end
-        GameTooltip:AddLine("Ingredients (have / need):", 1, 0.82, 0)
-        for _, reagent in ipairs(reagents) do
-            local short = reagent.have < reagent.need
-            GameTooltip:AddLine(("  %s: %d / %d%s"):format(reagent.name, reagent.have,
-                reagent.need, short and (" (" .. (reagent.need - reagent.have) .. " short)") or ""),
-                short and 1 or 0.85, short and 0.82 or 0.85, short and 0 or 0.85)
+        local crafts = outputBar and CraftsToTarget(item) or 1
+        if outputBar and crafts > 1 then
+            -- For every craft still to go, with what recipes above it in
+            -- your list take out first: no mental math for the second one.
+            local claims = (RecipeClaims and RecipeClaims()[item.recipeID]) or {}
+            GameTooltip:AddLine(("Ingredients for the %d still to make (yours / need):"):format(crafts), 1, 0.82, 0)
+            for _, reagent in ipairs(reagents) do
+                local total = reagent.need * crafts
+                local vendor = IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID })
+                local mine = reagent.have
+                local share = not vendor and claims[string.lower(reagent.name)]
+                if share and share < mine then mine = share end
+                -- What recipes above took of what this one needs (not your extra).
+                local held = math.max(0, math.min(reagent.have, total) - mine)
+                local lacking = total - math.min(mine, total)
+                local notes = {}
+                if lacking > 0 then notes[#notes + 1] = lacking .. " short" end
+                if held > 0 then notes[#notes + 1] = held .. " held by recipes above" end
+                GameTooltip:AddLine(("  %s: %d / %d%s"):format(reagent.name, math.min(mine, total), total,
+                    #notes > 0 and (" (" .. table.concat(notes, "; ") .. ")") or ""),
+                    lacking > 0 and 1 or 0.85, lacking > 0 and 0.82 or 0.85, lacking > 0 and 0 or 0.85)
+            end
+        else
+            GameTooltip:AddLine("Ingredients (have / need):", 1, 0.82, 0)
+            for _, reagent in ipairs(reagents) do
+                local short = reagent.have < reagent.need
+                GameTooltip:AddLine(("  %s: %d / %d%s"):format(reagent.name, reagent.have,
+                    reagent.need, short and (" (" .. (reagent.need - reagent.have) .. " short)") or ""),
+                    short and 1 or 0.85, short and 0.82 or 0.85, short and 0 or 0.85)
+            end
         end
     end
 
