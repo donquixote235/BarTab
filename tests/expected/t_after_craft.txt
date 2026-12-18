@@ -1,0 +1,7 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Crafting Turtle Scale Breastplate until you have 2 (you have 0; 2 crafts to go).
+after the first, bars:	1
+a second later, bars:	1
+CHAT BarTab: Turtle Scale Breastplate crafted; untracked 1 bar(s).
+CHAT BarTab: Type /bartab undo to bring back Turtle Scale Breastplate.
+once it arrives, bars:	0

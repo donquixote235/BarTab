@@ -1,0 +1,13 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+1	What's new	string	ok
+2	Getting started	string	ok
+3	Reading a bar	string	ok
+4	Crafting from bars	string	ok
+5	Chain crafting	string	ok
+6	Goals and rules	string	ok
+7	Profit and leveling	string	ok
+8	Shopping	string	ok
+9	Fill-up items	string	ok
+10	Managing bars	string	ok
+11	Settings	string	ok
+12	Commands	string	ok

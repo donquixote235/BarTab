@@ -1,0 +1,13 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+version	BarTab
+trackedItems	table	settings	table
+character	Tester-Testrealm
+TrackRecipeQuick	function
+MakeUntil	function
+OutputPlans	function
+GetShortages	function
+FindMailSends	function
+OfferBankWithdrawals	function
+QuestItemObjectives	function
+UpdateBars	function
+ShowDropsWindow	function

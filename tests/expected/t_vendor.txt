@@ -1,0 +1,6 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Crafting Turtle Scale Breastplate until you have 2 (you have 0; 2 crafts to go).
+all materials but thread:	heavy silken thread=2 turtle scale breastplate=2
+only when ready, both crafts ready:	heavy silken thread=2 turtle scale breastplate=2
+only when ready, one craft ready:	heavy silken thread=1 turtle scale breastplate=2
+only when ready, thread for it already:	turtle scale breastplate=2

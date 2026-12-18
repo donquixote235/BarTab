@@ -1,0 +1,12 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+objective	Turtle Scale Breastplate	0/2
+objective	Turtle Scale Helm	0/1
+craft	Turtle Scale Breastplate	2	10511	learned
+craft	Turtle Scale Helm	1	10552	not learned
+POPUP BARTAB_QUEST_CRAFTS: BarTab: Wild Leather Armor wants 2 Turtle Scale Breastplate and 1 Turtle Scale Helm, which you can make (Turtle Scale Helm once you learn the recipe). Track them?
+CHAT BarTab: Crafting Turtle Scale Breastplate until you have 2 (you have 0; 2 crafts to go).
+CHAT BarTab: Crafting Turtle Scale Helm until you have 1 (you have 0; 1 craft to go).
+bar	Turtle Scale Breastplate	goal	2	quest	101	after	untrack	active
+bar	Turtle Scale Helm (not learned)	goal	1	quest	101	after	untrack	inactive
+CHAT BarTab: Quest turned in; stopped tracking Turtle Scale Breastplate and Turtle Scale Helm.
+bars after turn-in:	0

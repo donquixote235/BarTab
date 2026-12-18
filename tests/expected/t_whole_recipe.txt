@@ -1,0 +1,7 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Turtle Scale Gloves (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+bar	Thick Leather	goal	6	have	4	active
+bar	Turtle Scale	goal	8	have	8	active
+CHAT BarTab: Moved Turtle Scale Gloves to Inactive.
+after	Thick Leather	inactive
+after	Turtle Scale	inactive

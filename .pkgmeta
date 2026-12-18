@@ -11,5 +11,6 @@ ignore:
   - .gitignore
   - .pkgmeta
   - RELEASE_NOTES.md
+  - tests
   - "Claude Outputs"
   - "*.zip"
