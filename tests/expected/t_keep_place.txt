@@ -1,0 +1,11 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Turtle Scale Breastplate (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+CHAT BarTab: Tracking Turtle Scale Gloves (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+one craft each:	Turtle Scale Breastplate (Thick Leather), Turtle Scale Breastplate (materials), Turtle Scale Breastplate (Turtle Scale), Turtle Scale Gloves (Thick Leather), Turtle Scale Gloves (materials), Turtle Scale Gloves (Turtle Scale)
+CHAT BarTab: Replaced the Thick Leather and Turtle Scale bars for Turtle Scale Breastplate with the goal bar.
+CHAT BarTab: Crafting Turtle Scale Breastplate until you have 2 (you have 0; 2 crafts to go).
+breastplate until 2:	Turtle Scale Breastplate (Turtle Scale Breastplate), Turtle Scale Gloves (Thick Leather), Turtle Scale Gloves (materials), Turtle Scale Gloves (Turtle Scale)
+CHAT BarTab: Crafting Turtle Scale Breastplate until you have 3 (you have 0; 3 crafts to go).
+then until 3:	Turtle Scale Breastplate (Turtle Scale Breastplate), Turtle Scale Gloves (Thick Leather), Turtle Scale Gloves (materials), Turtle Scale Gloves (Turtle Scale)
+CHAT BarTab: Crafting Turtle Scale Helm until you have 1 (you have 0; 1 craft to go).
+a new recipe goes last:	Turtle Scale Breastplate (Turtle Scale Breastplate), Turtle Scale Gloves (Thick Leather), Turtle Scale Gloves (materials), Turtle Scale Gloves (Turtle Scale), Turtle Scale Helm (Turtle Scale Helm)

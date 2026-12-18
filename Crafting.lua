@@ -4018,9 +4018,18 @@ function MakeUntil(recipeID, goal)
         item.start, item.goal, item.countFrom, item.countDone = 0, goal, nil, nil
         item.inactive = nil
     else
+        -- Where the recipe's bars were (changing a one-craft recipe to "until
+        -- I have 2" keeps its place in the list); a new recipe goes last.
+        local order
+        for otherKey, other in pairs(trackedItems) do
+            if otherKey ~= key and other.recipeID == recipeID and not other.container and other.order
+                and (not order or other.order < order) then
+                order = other.order
+            end
+        end
         item = { name = name, itemID = outputID, start = 0, goal = goal, recipeID = recipeID,
             profession = profession, skillLineID = skillLineID,
-            label = GetRecipeName(recipeID) or name, order = NextOrder() }
+            label = GetRecipeName(recipeID) or name, order = order or NextOrder() }
         trackedItems[key] = item
     end
     goalReached[key] = nil
