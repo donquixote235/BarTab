@@ -374,6 +374,20 @@ function ShowBarTooltip(owner)
     GameTooltip:SetText(DisplayName(item))
     if item.label and IsOutputBar(item) then
         GameTooltip:AddLine(("Making: %s, until you have %d"):format(item.name, item.goal), 0.8, 0.8, 0.8)
+        -- Toward the next craft past what you can make (or could, buying
+        -- vendor items): "Next craft: 16 / 18 materials".
+        local okCounts, counts = pcall(OutputCraftCounts, item)
+        local okHeld, held = pcall(OutputHeldCrafts, item)
+        if okCounts and counts then
+            local available = math.max(0, counts.vendor - (okHeld and held or 0))
+            if available < CraftsToTarget(item) then
+                local okNext, have, need = pcall(OutputNextCraft, item, available)
+                if okNext and need > 0 then
+                    GameTooltip:AddLine(("Next craft: %d / %d materials (the dim part of the bar)"):format(have, need),
+                        0.8, 0.8, 0.8)
+                end
+            end
+        end
     elseif item.label then
         local perCraft = GetReagentQuantity(item.recipeID, item.name)
         GameTooltip:AddLine("Material: " .. item.name
