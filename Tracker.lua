@@ -1454,7 +1454,29 @@ end
 
 -- A name with a recipe color's marking (settings.difficultyMark): the
 -- profession window's skill-up arrows, or the name in that color.
-GRAY_MARK = "|TInterface\\Common\\spacer:14:1|t|TInterface\\Buttons\\WHITE8X8:3:12:0:0:8:8:0:8:0:8:200:200:200|t|TInterface\\Common\\spacer:14:1|t"
+-- The gray recipe's mark: a light gray dash drawn as text, so it gets the
+-- same drop shadow as the name, padded to the arrows' 14 pixels (measured
+-- once in the game's font). A plain gray bar if the dash can't be measured.
+GRAY_MARK_FALLBACK = "|TInterface\\Common\\spacer:14:1|t|TInterface\\Buttons\\WHITE8X8:3:12:0:0:8:8:0:8:0:8:200:200:200|t|TInterface\\Common\\spacer:14:1|t"
+function GrayMark()
+    if grayMark then return grayMark end
+    local okMeasure, width = pcall(function()
+        local probe = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        probe:SetText("\226\128\148") -- an em dash
+        local measured = probe:GetStringWidth()
+        probe:Hide()
+        return measured
+    end)
+    if not okMeasure or type(width) ~= "number" or width <= 0 or width > 16 then
+        grayMark = GRAY_MARK_FALLBACK
+        return grayMark
+    end
+    local pad = math.max(0, 14 - math.floor(width + 0.5))
+    local left = math.floor(pad / 2)
+    local function Space(n) return n > 0 and ("|TInterface\\Common\\spacer:14:" .. n .. "|t") or "" end
+    grayMark = Space(left) .. "|cffc8c8c8\226\128\148|r" .. Space(pad - left)
+    return grayMark
+end
 BLANK_MARK = "|TInterface\\Common\\spacer:14:14|t"
 function MarkWithColor(name, color)
     local mode = settings.difficultyMark or "arrows"
@@ -1468,7 +1490,7 @@ function MarkWithColor(name, color)
     -- Arrows keep names lined up: a gray recipe (no skill-ups) gets a gray
     -- dash, one whose color isn't known yet an empty space, each as wide as
     -- the arrows.
-    if color == "gray" then return GRAY_MARK .. " " .. name end
+    if color == "gray" then return GrayMark() .. " " .. name end
     local arrows = DIFFICULTY_ARROWS[color] or 0
     if arrows == 0 then return name end
     -- The profession window's own icon for this color, once BarTab has seen it.
