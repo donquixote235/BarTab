@@ -1454,7 +1454,7 @@ end
 
 -- A name with a recipe color's marking (settings.difficultyMark): the
 -- profession window's skill-up arrows, or the name in that color.
-GRAY_MARK = "|TInterface\\Common\\spacer:14:2|t|TInterface\\Buttons\\WHITE8X8:2:10:0:0:8:8:0:8:0:8:128:128:128|t|TInterface\\Common\\spacer:14:2|t"
+GRAY_MARK = "|TInterface\\Common\\spacer:14:1|t|TInterface\\Buttons\\WHITE8X8:3:12:0:0:8:8:0:8:0:8:200:200:200|t|TInterface\\Common\\spacer:14:1|t"
 BLANK_MARK = "|TInterface\\Common\\spacer:14:14|t"
 function MarkWithColor(name, color)
     local mode = settings.difficultyMark or "arrows"

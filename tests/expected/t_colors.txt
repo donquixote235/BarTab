@@ -1,6 +1,6 @@
 CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
 orange	|TInterface\Buttons\Arrow-Up-Up:10:8:0:0:32:32:0:32:0:32:255:128:64|t|TInterface\Buttons\Arrow-Up-Up:10:8:0:0:32:32:0:32:0:32:255:128:64|t|TInterface\Buttons\Arrow-Up-Up:10:8:0:0:32:32:0:32:0:32:255:128:64|t Helm
-gray	|TInterface\Common\spacer:14:2|t|TInterface\Buttons\WHITE8X8:2:10:0:0:8:8:0:8:0:8:128:128:128|t|TInterface\Common\spacer:14:2|t Helm
+gray	|TInterface\Common\spacer:14:1|t|TInterface\Buttons\WHITE8X8:3:12:0:0:8:8:0:8:0:8:200:200:200|t|TInterface\Common\spacer:14:1|t Helm
 unknown	|TInterface\Common\spacer:14:14|t Helm
 color mode, unknown	Helm
 CHAT BarTab: Tracking Turtle Scale Breastplate (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
