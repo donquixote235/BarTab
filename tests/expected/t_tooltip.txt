@@ -1,0 +1,8 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+before	0.09	0.09	0.19	0.8
+shown	0.09	0.09	0.19	1
+again	0.09	0.09	0.19	1
+hidden	0.09	0.09	0.19	0.8
+backdrop shown	1
+backdrop hidden	0.5
+plain ok

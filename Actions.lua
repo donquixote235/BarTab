@@ -1307,7 +1307,7 @@ do
             else
                 GameTooltip:AddLine("Pick one of this recipe's ingredients to track as a bar.", 1, 1, 1, true)
             end
-            GameTooltip:Show()
+            ShowSolidTip(GameTooltip)
         end)
 
         -- A check mark on the button while the selected recipe has bars
@@ -1359,7 +1359,7 @@ do
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText("Track in BarTab")
                 GameTooltip:AddLine("Tracks this recipe in BarTab (all its ingredients, one craft), or untracks it if it has bars. For crafts and rules, right-click its bar or use the BarTab button's Track with settings. Change this in BarTab's settings (Recipes tab).", 1, 1, 1, true)
-                GameTooltip:Show()
+                ShowSolidTip(GameTooltip)
             end)
             cover:SetScript("OnLeave", function() GameTooltip:Hide() end)
             cover:Hide()

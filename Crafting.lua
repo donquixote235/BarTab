@@ -7888,7 +7888,7 @@ function AddRecipeBarTooltip(item)
     end
     GameTooltip:AddLine("Click, Shift-click, Alt-click: craft, as for any recipe bar", 0.7, 0.7, 0.7)
     GameTooltip:AddLine("Right-click: the recipe's options", 0.7, 0.7, 0.7)
-    GameTooltip:Show()
+    ShowSolidTip(GameTooltip)
 end
 
 -- The recipes a material bar stands for, in list order: { key, bar,
@@ -7994,7 +7994,7 @@ function AddMaterialBarTooltip(item)
     GameTooltip:AddLine("Shift-click: craft the first that's ready", 0.7, 0.7, 0.7)
     GameTooltip:AddLine("Alt-click: craft everything that's ready", 0.7, 0.7, 0.7)
     GameTooltip:AddLine("Right-click: options", 0.7, 0.7, 0.7)
-    GameTooltip:Show()
+    ShowSolidTip(GameTooltip)
 end
 
 -- Shopping for your other characters ----------------------------------------------
@@ -9147,7 +9147,7 @@ function SetUpAuctionTab()
             tab:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText("BarTab shopping list")
-                GameTooltip:Show()
+                ShowSolidTip(GameTooltip)
             end)
             tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
         end
@@ -10273,7 +10273,7 @@ local function RequestRow(frame, index)
         else
             GameTooltip:SetHyperlink("item:" .. self.itemID)
         end
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.rows[index] = row
@@ -10378,7 +10378,7 @@ function ShowRequestDetails(owner, key)
     if not any then
         GameTooltip:AddLine("No craft requests or asks to or from " .. name .. ".", 0.7, 0.7, 0.7, true)
     end
-    GameTooltip:Show()
+    ShowSolidTip(GameTooltip)
 end
 
 -- Every other character on the realm and faction, crafters or not (asks can
@@ -10519,7 +10519,7 @@ function ShowRequestWindow()
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Usable by me")
             GameTooltip:AddLine("Only what the character you're on could use: nothing on the item's tooltip in red (level, armor or weapon type, class, profession).", 1, 1, 1, true)
-            GameTooltip:Show()
+            ShowSolidTip(GameTooltip)
         end)
         frame.usable:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -11235,7 +11235,7 @@ function UpdateButtonRow(specs, buttons, kinds, frame, open, rowKey)
                     GameTooltip:AddLine(spec.tip, 1, 1, 1, true)
                     GameTooltip:AddLine("Opens even when this character's settings keep the window from opening by itself.", 0.7, 0.7, 0.7, true)
                     GameTooltip:AddLine("Drag to move these buttons.", 0.7, 0.7, 0.7)
-                    GameTooltip:Show()
+                    ShowSolidTip(GameTooltip)
                 end)
                 button:SetScript("OnLeave", function() GameTooltip:Hide() end)
                 -- Dragging any button moves the row (by its first button).
@@ -11585,7 +11585,7 @@ local function QuestRowIcon(row)
             GameTooltip:AddLine(craft.need .. " " .. craft.name .. (craft.notLearned and " (not learned yet)" or ""), 1, 1, 1)
         end
         GameTooltip:AddLine("Click to track them; they're untracked once you have them all.", 0.7, 0.7, 0.7, true)
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
     end)
     icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
     icon:SetScript("OnClick", function(self)

@@ -906,7 +906,7 @@ do
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:SetText(report[1])
                     GameTooltip:AddLine(report[3] .. " (/bartab " .. report[2] .. ")", 1, 1, 1, true)
-                    GameTooltip:Show()
+                    ShowSolidTip(GameTooltip)
                 end)
                 button:SetScript("OnLeave", function() GameTooltip:Hide() end)
             end

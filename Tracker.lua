@@ -1582,7 +1582,7 @@ function GetGroupHeader(groupKey, label, section)
         GameTooltip:AddLine(IsGroupCollapsed(groupKey) and "Click to expand"
             or "Click to collapse", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Right-click: options", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
     end)
     header:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -2324,7 +2324,7 @@ function GetPanelSectionHeader(section)
         GameTooltip:AddLine(settings.panelLocked and "Window locked (unlock in /bartab config)"
             or "Drag to move the window", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Right-click: options", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
     end)
     header:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.sectionHeaders[section] = header

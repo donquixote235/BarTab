@@ -31,6 +31,44 @@ function Print(message)
     DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffBarTab:|r " .. message)
 end
 
+-- BarTab's own tooltips (bars, settings, windows) with a solid background,
+-- so what's under them doesn't show through. The tooltip's own color is
+-- kept, just made opaque, and put back when it hides (the same tooltip
+-- shows the game's item and spell tips too).
+local function TipCenter(tip)
+    local slice = tip.NineSlice
+    if slice and slice.Center and slice.Center.GetVertexColor then
+        return function() return slice.Center:GetVertexColor() end,
+            function(r, g, b, a) slice.Center:SetVertexColor(r, g, b, a) end
+    end
+    if tip.GetBackdropColor and tip.SetBackdropColor then
+        return function() return tip:GetBackdropColor() end,
+            function(r, g, b, a) tip:SetBackdropColor(r, g, b, a) end
+    end
+end
+
+function ShowSolidTip(tip)
+    tip = tip or GameTooltip
+    tip:Show()
+    local okFind, get, set = pcall(TipCenter, tip)
+    if not okFind or not get then return end
+    local ok, r, g, b, a = pcall(get)
+    if not ok or not r then return end
+    if not tip.barTabColor then tip.barTabColor = { r, g, b, a or 1 } end
+    local saved = tip.barTabColor
+    pcall(set, saved[1], saved[2], saved[3], 1)
+    if not tip.barTabSolidHook then
+        tip.barTabSolidHook = true
+        tip:HookScript("OnHide", function(self)
+            local kept = self.barTabColor
+            if not kept then return end
+            self.barTabColor = nil
+            local okAgain, _, setAgain = pcall(TipCenter, self)
+            if okAgain and setAgain then pcall(setAgain, kept[1], kept[2], kept[3], kept[4]) end
+        end)
+    end
+end
+
 -- Errors in code BarTab runs inside Blizzard's own updates (the objective
 -- tracker) are caught, so they can't stop that update partway and freeze
 -- the tracker. They're kept (last 5) for /bartab errors, and mentioned once per
@@ -319,7 +357,7 @@ function ShowBarTooltip(owner)
             GameTooltip:AddLine("BarTab is combining them; this bar turns Ready in a moment.", 0.5, 1, 0.5)
         end
         GameTooltip:AddLine("Right-click: options", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
         return
     end
 
@@ -345,7 +383,7 @@ function ShowBarTooltip(owner)
         AddStorageLines(item.name)
         pcall(AddSourceLines, item.name)
         GameTooltip:AddLine("Right-click: hide it, or turn this off", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
         return
     end
     if not item or not item.recipeID then
@@ -364,7 +402,7 @@ function ShowBarTooltip(owner)
         if owner.isBar then
             GameTooltip:AddLine("Ctrl-drag: reorder", 0.7, 0.7, 0.7)
         end
-        GameTooltip:Show()
+        ShowSolidTip(GameTooltip)
         return
     end
 
@@ -507,7 +545,7 @@ function ShowBarTooltip(owner)
         GameTooltip:AddLine("Ctrl-click: open recipe", 0.7, 0.7, 0.7)
     end
 
-    GameTooltip:Show()
+    ShowSolidTip(GameTooltip)
 end
 
 -- Click actions on recipe bars (chosen in the settings window) ---------------

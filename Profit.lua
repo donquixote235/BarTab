@@ -583,7 +583,7 @@ function ShowProfitRowTooltip(row)
     end
     GameTooltip:AddLine("Shift-click: search for it at the auction house", 0.7, 0.7, 0.7)
     GameTooltip:AddLine("Right-click: track it, or choose how to count its materials", 0.7, 0.7, 0.7)
-    GameTooltip:Show()
+    ShowSolidTip(GameTooltip)
 end
 
 -- A material's submenu: Automatic, Use my own, Buy it. Picking one
