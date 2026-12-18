@@ -15,6 +15,10 @@ GUIDE_PAGES = {
         title = "What's new",
         -- One line each, joined once (a long chain of .. nests too deep for Lua).
         text = table.concat({
+            H("New in 1.60.1.29: a sound for each craft you gather toward") .. "\n\n",
+            B .. "\"Sound when I can make another\" (Features tab) plays when what you gather makes one more of something your bars need, like 6 Heavy Leather for a Thick Leather.\n",
+            B .. "BarTab's tooltips have a solid background.\n",
+            B .. "Changing a one-craft recipe to \"Make until I have...\" keeps its place in your list.\n\n",
             H("New in 1.60.1.28: Make until I have..., and crafts for quests") .. "\n\n",
             B .. "A quest that wants items you can make offers to track them; the BarTab icon in the quest log tracks any it missed.\n",
             B .. "\"Make until I have...\" bars show what you can make, what waits on a vendor item, the next craft's progress and craft marks.\n",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.60.1.29
+
+- "Sound when I can make another" (Features tab, Alerts and sounds; off by default): a short sound and a chat line when what you gather makes one more of something your bars need: 6 Heavy Leather is another Thick Leather for a recipe that uses it ("You can make another: Thick Leather (2)."). It sounds only when the number goes up, at most once every 3 seconds, with the sound picked for crafting stations.
+- BarTab's tooltips (bars, settings, its windows) have a solid background, so what's under them no longer shows through. Item and spell tooltips elsewhere keep their usual look.
+- Fixed: changing a one-craft recipe to "Make until I have..." moved it to the bottom of your list. It keeps its place now.
+
 ## 1.60.1.28
 
 - A "Make until I have..." bar's tooltip lists its ingredients for every craft still to go, after what recipes above it in your list take: "Turtle Scale: 14 / 48 (34 short; 24 held by recipes above)".
