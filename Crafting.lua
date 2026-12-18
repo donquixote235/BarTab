@@ -259,7 +259,11 @@ function CraftNow(item, amount)
     end)
     -- Long batches say how long they'll take.
     local each = CraftSeconds(item.recipeID)
-    if each and each * amount >= 30 then
+    local okGoal, goal = pcall(SkillGoalOf, item)
+    if okGoal and goal and amount > 1 then
+        Print(("Crafting %s until %s reaches %d (materials for up to %d)."):format(
+            GetRecipeName(item.recipeID) or DisplayName(item), item.profession or "your skill", goal, amount))
+    elseif each and each * amount >= 30 then
         Print(("Crafting %d %s, %s."):format(amount, GetRecipeName(item.recipeID) or DisplayName(item),
             FormatDuration(each * amount)))
     end

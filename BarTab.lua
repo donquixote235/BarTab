@@ -614,6 +614,17 @@ function MissingMaterialsText(recipeID)
 end
 
 -- How many to craft for an action; nil plus a message when there's nothing to do.
+-- The skill level a recipe's bars work toward ("Make until I reach..."), if any.
+function SkillGoalOf(item)
+    if not (item and item.recipeID) then return nil end
+    if item.skillGoal then return item.skillGoal end
+    for _, other in pairs(trackedItems) do
+        if other.recipeID == item.recipeID and not other.container and other.skillGoal then
+            return other.skillGoal
+        end
+    end
+end
+
 function ResolveCraftAmount(item, action)
     if action == "one" then
         return 1
@@ -624,6 +635,15 @@ function ResolveCraftAmount(item, action)
         end
         return amount
     elseif action == "fit" then
+        -- "Make until I reach...": as many as your materials allow; the
+        -- batch stops when the skill gets there (yellow and green crafts
+        -- don't always give a point, so the bar's count can run out first).
+        local goal = SkillGoalOf(item)
+        if goal then
+            local craftable = GetCraftableCount(item.recipeID) or 0
+            local bar = GetBarCraftCount(item) or 0
+            if craftable > bar then return craftable end
+        end
         local amount = GetBarCraftCount(item)
         if not amount then return nil, "Couldn't work out how many fit the bar." end
         if amount < 1 and (GetCraftableCount(item.recipeID) or 1) < 1 then
