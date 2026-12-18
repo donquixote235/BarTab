@@ -6,5 +6,4 @@ color mode, unknown	Helm
 CHAT BarTab: Tracking Turtle Scale Breastplate (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
 CHAT BarTab: Crafting Turtle Scale Gloves until you have 2 (you have 0; 2 crafts to go).
 before:	None	None
-after login:	green	gray
-setting off:	None
+after a hover:	green	gray

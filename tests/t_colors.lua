@@ -1,5 +1,6 @@
 -- Skill-up marks: arrows by color, a gray dash for gray recipes and a blank
--- space for unknown ones (so names line up), and colors read at login.
+-- space for unknown ones (so names line up), and colors read when a hover
+-- loads the profession.
 print("orange", NS.MarkWithColor("Helm", "orange"))
 print("gray", NS.MarkWithColor("Helm", "gray"))
 print("unknown", NS.MarkWithColor("Helm", nil))
@@ -18,13 +19,11 @@ W.profession = nil
 for _, item in pairs(NS.trackedItems) do item.profession, item.skillLineID = "Leatherworking", 165 end
 print("before:", NS.RecipeColorForDisplay(LW.R_BREASTPLATE), NS.RecipeColorForDisplay(LW.R_GLOVES))
 W.loadable = "Leatherworking"
-NS.CheckColorsAtLogin()
-RunTimers(5)
+-- Hovering one bar loads Leatherworking quietly: every tracked recipe of it
+-- gets its color, not just the hovered one.
+local hovered
+for _, item in pairs(NS.trackedItems) do if item.recipeID == LW.R_BREASTPLATE then hovered = item end end
+NS.PreloadProfession(hovered)
+RunTimers(2)
 W.profession = nil
-print("after login:", NS.RecipeColorForDisplay(LW.R_BREASTPLATE), NS.RecipeColorForDisplay(LW.R_GLOVES))
--- Turned off: nothing loads.
-NS.settings.recipeColors = nil
-NS.settings.loginColors = false
-NS.CheckColorsAtLogin()
-RunTimers(5)
-print("setting off:", NS.RecipeColorForDisplay(LW.R_BREASTPLATE))
+print("after a hover:", NS.RecipeColorForDisplay(LW.R_BREASTPLATE), NS.RecipeColorForDisplay(LW.R_GLOVES))
