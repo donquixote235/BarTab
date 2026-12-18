@@ -11294,3 +11294,170 @@ buttonWatcher:SetScript("OnEvent", function(_, event)
         QueueButtonCheck(0.5)
     end
 end)
+
+-- Crafts for quests --------------------------------------------------------------
+-- A quest that wants items one of this character's recipes makes ("Bring 2
+-- Turtle Scale Breastplates...") offers to track them, as "Make until I
+-- have..." bars sized to what it asks. Asked when you accept the quest, and
+-- at login for quests already in your log; each quest once
+-- (settings.questOffers[character][questID]). Turning the quest in removes
+-- its bars (item.forQuest), since the items went with it.
+-- settings.questRecipes == false (Features tab) turns the offers off.
+
+local function QuestLogEntries()
+    local list = {}
+    local count = (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries())
+        or (GetNumQuestLogEntries and GetNumQuestLogEntries()) or 0
+    for index = 1, count do
+        local title, isHeader, questID
+        if C_QuestLog and C_QuestLog.GetInfo then
+            local ok, info = pcall(C_QuestLog.GetInfo, index)
+            if ok and type(info) == "table" then title, isHeader, questID = info.title, info.isHeader, info.questID end
+        end
+        if not questID and GetQuestLogTitle then
+            local ok, t, _, _, header, _, _, _, id = pcall(GetQuestLogTitle, index)
+            if ok then title, isHeader, questID = t, header, id end
+        end
+        if questID and questID ~= 0 and not isHeader then
+            list[#list + 1] = { index = index, title = title, questID = questID }
+        end
+    end
+    return list
+end
+
+-- The items a quest asks for: { { name, need, have } }.
+function QuestItemObjectives(entry)
+    local list = {}
+    local objectives
+    if C_QuestLog and C_QuestLog.GetQuestObjectives then
+        local ok, result = pcall(C_QuestLog.GetQuestObjectives, entry.questID)
+        if ok and type(result) == "table" then objectives = result end
+    end
+    if not objectives and GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
+        objectives = {}
+        local okCount, count = pcall(GetNumQuestLeaderBoards, entry.index)
+        for i = 1, (okCount and count) or 0 do
+            local ok, text, kind, finished = pcall(GetQuestLogLeaderBoard, i, entry.index)
+            if ok then objectives[#objectives + 1] = { text = text, type = kind, finished = finished } end
+        end
+    end
+    for _, objective in ipairs(objectives or {}) do
+        local text = objective.text
+        if objective.type == "item" and type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+            -- "Turtle Scale Breastplate: 0/2" or "0/2 Turtle Scale Breastplate".
+            local name, have, need = text:match("^(.-):%s*(%d+)%s*/%s*(%d+)")
+            if not name then
+                have, need, name = text:match("^(%d+)%s*/%s*(%d+)%s+(.+)$")
+            end
+            need = tonumber(objective.numRequired) or tonumber(need)
+            have = tonumber(objective.numFulfilled) or tonumber(have) or 0
+            if name and need and need > 0 then
+                list[#list + 1] = { name = name, need = need, have = have }
+            end
+        end
+    end
+    return list
+end
+
+function QuestOffers()
+    settings.questOffers = settings.questOffers or {}
+    local key = CharacterKey()
+    settings.questOffers[key] = settings.questOffers[key] or {}
+    return settings.questOffers[key]
+end
+
+-- What this character could make for a quest and isn't tracking yet:
+-- { { name, need, recipeID } }.
+function QuestCrafts(entry)
+    local list = {}
+    for _, wanted in ipairs(QuestItemObjectives(entry)) do
+        local producer = FindProducer(wanted.name)
+        if producer and producer.recipeID then
+            local tracked = false
+            for _, item in pairs(trackedItems) do
+                if item.recipeID == producer.recipeID and IsOutputBar(item) then tracked = true end
+            end
+            if not tracked and CountItem({ name = wanted.name, itemID = producer.itemID }) < wanted.need then
+                list[#list + 1] = { name = wanted.name, need = wanted.need, recipeID = producer.recipeID }
+            end
+        end
+    end
+    return list
+end
+
+function OfferQuestCrafts(entry)
+    if settings.questRecipes == false then return end
+    local offered = QuestOffers()
+    if offered[entry.questID] then return end
+    local crafts = QuestCrafts(entry)
+    if #crafts == 0 then return end
+    offered[entry.questID] = true
+    if not (StaticPopupDialogs and StaticPopup_Show) then return end
+    local parts = {}
+    for _, craft in ipairs(crafts) do parts[#parts + 1] = craft.need .. " " .. craft.name end
+    StaticPopupDialogs.BARTAB_QUEST_CRAFTS = StaticPopupDialogs.BARTAB_QUEST_CRAFTS or {
+        button1 = "Track them",
+        button2 = NO or "No",
+        OnAccept = function(_, data) if data then Safe("quest crafts", TrackQuestCrafts)(data) end end,
+        timeout = 0, whileDead = true, hideOnEscape = true,
+    }
+    StaticPopupDialogs.BARTAB_QUEST_CRAFTS.text = ("BarTab: %s wants %s, which you can make. Track %s?"):format(
+        (entry.title or "This quest"):gsub("%%", "%%%%"), JoinNames(parts, 4):gsub("%%", "%%%%"),
+        #crafts == 1 and "it" or "them")
+    StaticPopup_Show("BARTAB_QUEST_CRAFTS", nil, nil, { questID = entry.questID, title = entry.title, crafts = crafts })
+end
+
+function TrackQuestCrafts(data)
+    for _, craft in ipairs(data.crafts) do
+        MakeUntil(craft.recipeID, craft.need)
+        for _, item in pairs(trackedItems) do
+            if item.recipeID == craft.recipeID and IsOutputBar(item) then item.forQuest = data.questID end
+        end
+    end
+    UpdateBars()
+end
+
+function CheckQuestCrafts(questID)
+    if settings.questRecipes == false then return end
+    for _, entry in ipairs(QuestLogEntries()) do
+        if not questID or entry.questID == questID then
+            OfferQuestCrafts(entry)
+            -- One window at a time.
+            if StaticPopup_Visible and StaticPopup_Visible("BARTAB_QUEST_CRAFTS") then return end
+        end
+    end
+end
+
+-- Turned in: its bars go (the items went with it).
+function QuestTurnedIn(questID)
+    local removed = {}
+    for key, item in pairs(trackedItems) do
+        if item.forQuest and item.forQuest == questID then
+            removed[#removed + 1] = GetRecipeName(item.recipeID) or item.name
+            trackedItems[key] = nil
+        end
+    end
+    QuestOffers()[questID] = nil
+    if #removed > 0 then
+        table.sort(removed)
+        UpdateBars()
+        Print("Quest turned in; stopped tracking " .. JoinNames(removed, 4) .. ".")
+    end
+end
+
+questCraftWatcher = CreateFrame("Frame")
+for _, questEvent in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "PLAYER_LOGIN" }) do
+    pcall(questCraftWatcher.RegisterEvent, questCraftWatcher, questEvent)
+end
+questCraftWatcher:SetScript("OnEvent", function(_, event, arg1, arg2)
+    if event == "PLAYER_LOGIN" then
+        C_Timer.After(15, function() Safe("quest crafts", CheckQuestCrafts)() end)
+    elseif event == "QUEST_ACCEPTED" then
+        -- (Some clients pass the log index first, the quest ID second.)
+        local questID = (arg2 and arg2 ~= 0) and arg2 or arg1
+        -- A moment for its objectives to load.
+        C_Timer.After(1, function() Safe("quest crafts", CheckQuestCrafts)(questID) end)
+    elseif event == "QUEST_TURNED_IN" then
+        Safe("quest crafts", QuestTurnedIn)(arg1)
+    end
+end)
