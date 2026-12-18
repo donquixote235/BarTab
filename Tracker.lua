@@ -791,6 +791,22 @@ function OutputCraftCounts(item)
     return counts
 end
 
+-- Crafts of a "Make until I have..." recipe your bags hold the materials
+-- for but recipes higher in your list hold (vendor-bought ones aside).
+function OutputHeldCrafts(item)
+    local raw
+    for _, reagent in ipairs(GetRecipeReagents(item.recipeID) or {}) do
+        if reagent.need and reagent.need > 0
+            and not IsVendorMaterial({ name = reagent.name, itemID = reagent.itemID }) then
+            local n = math.floor((reagent.have or 0) / reagent.need)
+            if not raw or n < raw then raw = n end
+        end
+    end
+    if not raw then return 0 end
+    local mine = ClaimedCrafts(item.recipeID)
+    return math.max(0, math.min(raw - mine, CraftsToTarget(item)))
+end
+
 function MakeableCount(item, count)
     if item.container then return 0 end
     local short = (item.goal or 0) - count
@@ -863,13 +879,33 @@ function UpdateMakeable(bar, item, count, itemKey)
         bar.makeableFill:Hide()
     end
     -- After it, in orange: what you could make if you bought the vendor
-    -- items it's short of (a "Make until I have..." bar).
-    local vendorMore = 0
+    -- items it's short of (a "Make until I have..." bar). Then, striped:
+    -- crafts whose materials recipes higher in your list hold.
+    local vendorMore, heldMore = 0, 0
     if IsOutputBar(item) and range > 0 and count < item.goal then
         local ok, counts = pcall(OutputCraftCounts, item)
-        if ok and counts and counts.vendor > counts.chain then
+        local okHeld, held = pcall(OutputHeldCrafts, item)
+        held = okHeld and held or 0
+        if ok and counts then
             local _, perCraft = GetRecipeOutput(item.recipeID)
-            vendorMore = (counts.vendor - counts.chain) * math.max(1, perCraft or 1)
+            perCraft = math.max(1, perCraft or 1)
+            local available = math.max(0, counts.vendor - held)
+            local light = math.min(counts.chain, available)
+            -- (The light stretch above counted every craft; take out the held ones.)
+            if light * perCraft < makeable then
+                makeable = light * perCraft
+                bar.makeable = makeable
+                if bar.makeableFill then
+                    if makeable > 0 then
+                        local from = math.max(count, item.start)
+                        bar.makeableFill:SetWidth(math.max(1, (math.min(item.goal, from + makeable) - from) / range * width))
+                    else
+                        bar.makeableFill:Hide()
+                    end
+                end
+            end
+            vendorMore = (available - light) * perCraft
+            heldMore = held * perCraft
         end
     end
     if vendorMore > 0 and width and width > 0 then
@@ -889,6 +925,14 @@ function UpdateMakeable(bar, item, count, itemKey)
         fill:Show()
     elseif bar.vendorFill then
         bar.vendorFill:Hide()
+    end
+    if heldMore > 0 and width and width > 0 and settings.heldStripes ~= false then
+        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore)
+        local to = math.min(item.goal, from + heldMore)
+        if to > from then
+            ShowHatch(bar, (from - item.start) / range * width, (to - item.start) / range * width,
+                (GetCraftableCount(item.recipeID) or 0) >= 1 and READY_FILL or BLOCKED_FILL)
+        end
     end
     -- Alert once when you go from short to able to make the rest (not the
     -- first time a bar is seen, e.g. at login).

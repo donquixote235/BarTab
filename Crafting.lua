@@ -7415,18 +7415,25 @@ function RecipeClaims()
     local recipes, order = {}, {}
     for _, item in pairs(trackedItems) do
         if item.recipeID and not item.container and not item.virtual and not item.altNeed
-            and not item.inactive and not IsOutputBar(item) then
+            and not item.inactive then
             local recipe = recipes[item.recipeID]
             if not recipe then
-                recipe = { recipeID = item.recipeID, order = item.order or 0, planned = 1, bars = {} }
+                recipe = { recipeID = item.recipeID, order = item.order or 0, planned = 0, bars = {} }
                 recipes[item.recipeID] = recipe
                 order[#order + 1] = recipe
             end
-            recipe.bars[string.lower(item.name)] = item
             if (item.order or 0) < recipe.order then recipe.order = item.order or 0 end
-            local perCraft = GetReagentQuantity(item.recipeID, item.name)
-            if perCraft and perCraft > 0 then
-                recipe.planned = math.max(recipe.planned, math.ceil((item.goal or 0) / perCraft))
+            if IsOutputBar(item) then
+                -- "Make until I have...": the crafts still to go.
+                local okTarget, crafts = pcall(CraftsToTarget, item)
+                recipe.planned = math.max(recipe.planned, okTarget and crafts or 0)
+            else
+                recipe.bars[string.lower(item.name)] = item
+                local perCraft = GetReagentQuantity(item.recipeID, item.name)
+                recipe.planned = math.max(recipe.planned, 1)
+                if perCraft and perCraft > 0 then
+                    recipe.planned = math.max(recipe.planned, math.ceil((item.goal or 0) / perCraft))
+                end
             end
         end
     end
