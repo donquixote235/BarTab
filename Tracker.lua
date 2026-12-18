@@ -791,9 +791,8 @@ function OutputCraftCounts(item)
     return counts
 end
 
--- Crafts of a "Make until I have..." recipe your bags hold the materials
--- for but recipes higher in your list hold (vendor-bought ones aside).
-function OutputHeldCrafts(item)
+-- Crafts your bags hold the materials for, vendor-bought ones aside.
+function OutputDirectCrafts(item)
     local raw
     for _, reagent in ipairs(GetRecipeReagents(item.recipeID) or {}) do
         if reagent.need and reagent.need > 0
@@ -802,6 +801,13 @@ function OutputHeldCrafts(item)
             if not raw or n < raw then raw = n end
         end
     end
+    return raw
+end
+
+-- Crafts of a "Make until I have..." recipe your bags hold the materials
+-- for but recipes higher in your list hold (vendor-bought ones aside).
+function OutputHeldCrafts(item)
+    local raw = OutputDirectCrafts(item)
     if not raw then return 0 end
     local mine = ClaimedCrafts(item.recipeID)
     return math.max(0, math.min(raw - mine, CraftsToTarget(item)))
@@ -903,7 +909,7 @@ function UpdateMakeable(bar, item, count, itemKey)
     -- After it, in orange: what you could make if you bought the vendor
     -- items it's short of (a "Make until I have..." bar). Then, striped:
     -- crafts whose materials recipes higher in your list hold.
-    local vendorMore, heldMore, partialMore = 0, 0, 0
+    local vendorMore, chainMore, heldMore, partialMore = 0, 0, 0, 0
     if IsOutputBar(item) and range > 0 and count < item.goal then
         local ok, counts = pcall(OutputCraftCounts, item)
         local okHeld, held = pcall(OutputHeldCrafts, item)
@@ -911,7 +917,12 @@ function UpdateMakeable(bar, item, count, itemKey)
         if ok and counts then
             local _, perCraft = GetRecipeOutput(item.recipeID)
             perCraft = math.max(1, perCraft or 1)
+            -- available: every craft you could get to (making materials
+            -- first, buying vendor items), less what recipes above hold;
+            -- direct: those your materials on hand cover (vendor items aside).
             local available = math.max(0, counts.vendor - held)
+            local okRaw, raw = pcall(OutputDirectCrafts, item)
+            local direct = math.min(available, math.max(0, (okRaw and raw or 0) - held))
             local light = math.min(counts.chain, available)
             -- (The light stretch above counted every craft; take out the held ones.)
             if light * perCraft < makeable then
@@ -926,7 +937,14 @@ function UpdateMakeable(bar, item, count, itemKey)
                     end
                 end
             end
-            vendorMore = (available - light) * perCraft
+            -- Past what you can make outright: in orange, crafts your
+            -- materials cover but for a vendor item; in blue after them,
+            -- crafts you'd get to by making materials now (Heavy Leather
+            -- into Thick Leather).
+            local rest = available - light
+            local orange = math.min(rest, math.max(0, direct - light))
+            vendorMore = orange * perCraft
+            chainMore = (rest - orange) * perCraft
             heldMore = held * perCraft
             -- The next craft, part of the way there.
             if available < CraftsToTarget(item) then
@@ -955,12 +973,30 @@ function UpdateMakeable(bar, item, count, itemKey)
     elseif bar.vendorFill then
         bar.vendorFill:Hide()
     end
+    if chainMore > 0 and width and width > 0 then
+        if not bar.chainFill then
+            bar.chainFill = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+            bar.chainFill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        end
+        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore)
+        local to = math.min(item.goal, from + chainMore)
+        local fill = bar.chainFill
+        fill:SetVertexColor(READY_FILL[1], READY_FILL[2], READY_FILL[3])
+        fill:SetAlpha(MAKEABLE_ALPHA)
+        fill:ClearAllPoints()
+        fill:SetPoint("TOPLEFT", bar, "TOPLEFT", (from - item.start) / range * width, 0)
+        fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", (from - item.start) / range * width, 0)
+        fill:SetWidth(math.max(1, (to - from) / range * width))
+        fill:Show()
+    elseif bar.chainFill then
+        bar.chainFill:Hide()
+    end
     if partialMore > 0 and width and width > 0 then
         if not bar.partialFill then
             bar.partialFill = bar:CreateTexture(nil, "ARTWORK", nil, 1)
             bar.partialFill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
         end
-        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore)
+        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore + chainMore)
         local to = math.min(item.goal, from + partialMore)
         local fill = bar.partialFill
         local r, g, b = bar:GetStatusBarColor()
@@ -975,7 +1011,7 @@ function UpdateMakeable(bar, item, count, itemKey)
         bar.partialFill:Hide()
     end
     if heldMore > 0 and width and width > 0 and settings.heldStripes ~= false then
-        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore + partialMore)
+        local from = math.min(item.goal, math.max(count, item.start) + makeable + vendorMore + chainMore + partialMore)
         local to = math.min(item.goal, from + heldMore)
         if to > from then
             ShowHatch(bar, (from - item.start) / range * width, (to - item.start) / range * width,
@@ -1107,8 +1143,10 @@ function RefreshBar(bar, item, includeName)
             if ok and extra then craftText = craftText .. " (+" .. extra .. ")" end
         elseif IsOutputBar(item) then
             local ok, counts = pcall(OutputCraftCounts, item)
-            if ok and counts and counts.chain > counts.now then
-                craftText = craftText .. " (+" .. (counts.chain - counts.now) .. ")"
+            local okRaw, raw = pcall(OutputDirectCrafts, item)
+            local base = math.max(counts and counts.now or 0, okRaw and raw or 0)
+            if ok and counts and counts.vendor > base then
+                craftText = craftText .. " (+" .. (counts.vendor - base) .. ")"
             end
         end
     end
