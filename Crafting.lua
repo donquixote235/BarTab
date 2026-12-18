@@ -2407,6 +2407,16 @@ function TryChainCraft(item, chosen, forced)
         -- vendor prompt offers the thread once the other materials are in.
         if craftable >= 1 then return false end
         plan = PlanChain(item, wanted, true)
+        -- A "Make until I have..." bar whose next craft waits only on a
+        -- vendor item: make materials for the rest of the bar instead (Thick
+        -- Leather for the second Turtle Scale Breastplate).
+        if not (plan and plan.prepOnly) and IsOutputBar(item) then
+            local rest = CraftsToTarget(item)
+            if rest > wanted then
+                local whole = PlanChain(item, rest, true)
+                if whole and whole.prepOnly and whole.steps and #whole.steps > 0 then plan = whole end
+            end
+        end
         if not (plan and plan.prepOnly) then
             -- Not enough for even one: make what you can of its materials,
             -- toward the bar.
