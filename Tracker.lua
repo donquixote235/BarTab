@@ -1454,12 +1454,21 @@ end
 
 -- A name with a recipe color's marking (settings.difficultyMark): the
 -- profession window's skill-up arrows, or the name in that color.
+GRAY_MARK = "|TInterface\\Common\\spacer:14:2|t|TInterface\\Buttons\\WHITE8X8:2:10:0:0:8:8:0:8:0:8:128:128:128|t|TInterface\\Common\\spacer:14:2|t"
+BLANK_MARK = "|TInterface\\Common\\spacer:14:14|t"
 function MarkWithColor(name, color)
     local mode = settings.difficultyMark or "arrows"
-    if mode == "none" or not color then return name end
+    if mode == "none" then return name end
+    if not color then
+        return mode == "arrows" and (BLANK_MARK .. " " .. name) or name
+    end
     if mode == "color" then
         return "|c" .. (COLOR_CODES[color] or "ffffffff") .. name .. "|r"
     end
+    -- Arrows keep names lined up: a gray recipe (no skill-ups) gets a gray
+    -- dash, one whose color isn't known yet an empty space, each as wide as
+    -- the arrows.
+    if color == "gray" then return GRAY_MARK .. " " .. name end
     local arrows = DIFFICULTY_ARROWS[color] or 0
     if arrows == 0 then return name end
     -- The profession window's own icon for this color, once BarTab has seen it.

@@ -226,8 +226,18 @@ C_TradeSkillUI = {
     end,
     GetRecipeInfo = function(recipeID)
         local r = W.recipes[recipeID]
-        if r then return { recipeID = recipeID, name = r.name, learned = r.learned ~= false } end
+        -- Its color (relativeDifficulty 0-3) only while the profession is loaded.
+        if r then return { recipeID = recipeID, name = r.name, learned = r.learned ~= false,
+            relativeDifficulty = W.profession and r.difficulty or nil } end
     end,
+    -- Loads W.loadable (the profession a click would load), as the game does.
+    OpenTradeSkill = function()
+        if not W.loadable then return false end
+        W.profession = W.loadable
+        FireEvent("TRADE_SKILL_SHOW")
+        return true
+    end,
+    CloseTradeSkill = function() W.profession = nil; FireEvent("TRADE_SKILL_CLOSE") end,
     GetAllRecipeIDs = function()
         local ids = {}
         for id in pairs(W.recipes) do ids[#ids + 1] = id end
@@ -273,3 +283,4 @@ function W.Bags(ns, contents)
     ns.makeableCache = nil
     W.now = W.now + 1
 end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end

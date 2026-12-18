@@ -123,6 +123,76 @@ function SilentLoad(item)
     return true
 end
 
+-- The colors of every tracked recipe of the loaded profession, Inactive ones
+-- too (bars only note a color when they're drawn). Whether any changed.
+function RefreshRecipeColors()
+    local loaded = LoadedProfession()
+    if not loaded then return false end
+    settings.recipeColors = settings.recipeColors or {}
+    local known = settings.recipeColors[CharacterKey()] or {}
+    local changed = false
+    for _, item in pairs(trackedItems) do
+        local recipeID = item.recipeID or item.forRecipe
+        if recipeID and not item.container and not item.altNeed
+            and (not item.profession or string.lower(item.profession) == string.lower(loaded)) then
+            local before = known[recipeID]
+            if RecipeColorForDisplay(recipeID) ~= before then changed = true end
+            known = settings.recipeColors[CharacterKey()] or known
+        end
+    end
+    return changed
+end
+
+-- At login (settings.loginColors, on by default), each profession with
+-- tracked recipes is loaded quietly, one after another, to read their
+-- colors: the skill-up arrows stay right on a new computer and after
+-- skill-ups, before you ever open the window. If the game won't load one
+-- outside a click, hovering a bar still does it for that bar's profession.
+function CheckColorsAtLogin()
+    if settings.loginColors == false then return end
+    local list, seen = {}, {}
+    for _, item in pairs(trackedItems) do
+        if item.recipeID and item.profession and not item.container and not item.altNeed and not item.notLearned
+            and not seen[string.lower(item.profession)] then
+            seen[string.lower(item.profession)] = true
+            list[#list + 1] = item
+        end
+    end
+    local index = 0
+    local function Step()
+        index = index + 1
+        local item = list[index]
+        if not item then return end
+        if InCombatLockdown() or ProfessionsOpen() or crafting or chainJob or craftJob or CastingNow() then
+            CraftLog("login colors: busy, stopped")
+            return
+        end
+        if IsProfessionLoaded(item) then
+            if RefreshRecipeColors() then UpdateBars() end
+            C_Timer.After(0.2, Step)
+        elseif SilentLoad(item) then
+            C_Timer.After(1.5, function()
+                if IsProfessionLoaded(item) then
+                    CraftLog("login colors: read " .. item.profession)
+                    if RefreshRecipeColors() then UpdateBars() end
+                    Step()
+                else
+                    CraftLog("login colors: " .. item.profession .. " didn't load; hovering a bar will")
+                end
+            end)
+        else
+            CraftLog("login colors: couldn't load " .. item.profession)
+        end
+    end
+    Step()
+end
+
+loginColorWatcher = CreateFrame("Frame")
+loginColorWatcher:RegisterEvent("PLAYER_LOGIN")
+loginColorWatcher:SetScript("OnEvent", function()
+    C_Timer.After(10, function() Safe("recipe colors", CheckColorsAtLogin)() end)
+end)
+
 -- TRADE_SKILL_SHOW while muted: the profession loaded without its window.
 function OnTradeSkillShow()
     if not silent.waiting then return end
@@ -2798,6 +2868,8 @@ producerWatcher:SetScript("OnEvent", function(_, event, arg1)
         Safe("whole recipes", CompleteTrackedRecipes)()
         Safe("trainer", CheckLearnedRecipes)()
         Safe("appearances", ScanAppearanceRecipes)()
+        local okColors, changed = pcall(RefreshRecipeColors)
+        if okColors and changed then UpdateBars() end
     end)
 end)
 
