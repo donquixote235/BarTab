@@ -2520,7 +2520,7 @@ end
 
 -- "Sound when I can make another": a short sound (the station sound you
 -- picked) when what you've gathered makes one more of something your bars
--- need: 5 more Heavy Leather is another Thick Leather for a recipe that uses
+-- need: 6 more Heavy Leather is another Thick Leather for a recipe that uses
 -- it. Per material: units you could make toward what your bars are short of.
 makeMoreUnits = nil      -- material (lowercase) -> units, from the last check
 makeMorePending = false

@@ -251,7 +251,7 @@ function W.Leatherworking(ns)
     W.Item(LW.HEAVY, "Heavy Leather"); W.Item(LW.THICK, "Thick Leather"); W.Item(LW.SCALE, "Turtle Scale")
     W.Item(LW.THREAD, "Heavy Silken Thread"); W.Item(LW.BREASTPLATE, "Turtle Scale Breastplate", 4)
     W.Item(LW.GLOVES, "Turtle Scale Gloves", 4); W.Item(LW.HELM, "Turtle Scale Helm", 4)
-    W.Recipe(LW.R_THICK, { name = "Thick Leather", output = LW.THICK, reagents = { { LW.HEAVY, 5 } } })
+    W.Recipe(LW.R_THICK, { name = "Thick Leather", output = LW.THICK, reagents = { { LW.HEAVY, 6 } } })
     W.Recipe(LW.R_BREASTPLATE, { name = "Turtle Scale Breastplate", output = LW.BREASTPLATE,
         reagents = { { LW.THICK, 6 }, { LW.SCALE, 12 }, { LW.THREAD, 1 } } })
     W.Recipe(LW.R_GLOVES, { name = "Turtle Scale Gloves", output = LW.GLOVES,

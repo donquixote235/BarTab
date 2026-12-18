@@ -10,9 +10,9 @@ local function Gather(contents, label)
     print("--", label)
 end
 Gather({ [LW.THICK] = 6, [LW.SCALE] = 24, [LW.HEAVY] = 3 }, "first look: nothing")
-Gather({ [LW.THICK] = 6, [LW.SCALE] = 24, [LW.HEAVY] = 5 }, "5 Heavy Leather: one Thick Leather")
-Gather({ [LW.THICK] = 6, [LW.SCALE] = 24, [LW.HEAVY] = 8 }, "8: still one")
+Gather({ [LW.THICK] = 6, [LW.SCALE] = 24, [LW.HEAVY] = 6 }, "6 Heavy Leather: one Thick Leather")
+Gather({ [LW.THICK] = 6, [LW.SCALE] = 24, [LW.HEAVY] = 10 }, "10: still one")
 Gather({ [LW.THICK] = 7, [LW.SCALE] = 24, [LW.HEAVY] = 3 }, "crafted it: nothing")
-Gather({ [LW.THICK] = 7, [LW.SCALE] = 24, [LW.HEAVY] = 10 }, "10 more Heavy Leather: two")
+Gather({ [LW.THICK] = 7, [LW.SCALE] = 24, [LW.HEAVY] = 12 }, "12 more Heavy Leather: two")
 NS.settings.makeMoreSound = nil
 Gather({ [LW.THICK] = 7, [LW.SCALE] = 24, [LW.HEAVY] = 20 }, "setting off: nothing")

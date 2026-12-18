@@ -4,10 +4,10 @@ CHAT BarTab: Crafting Turtle Scale Gloves until you have 2 (you have 0; 2 crafts
 == 10 Thick Leather, 24 Turtle Scale, no thread, no Heavy Leather
 a	Turtle Scale Breastplate	now	0	chain	0	vendor	1	held	0	next	16/18	make	0
 a	Turtle Scale Gloves	now	0	chain	0	vendor	0	held	1	next	0/14	make	0
-== plus 5 Heavy Leather (one more Thick Leather)
+== plus 6 Heavy Leather (one more Thick Leather)
 b	Turtle Scale Breastplate	now	0	chain	0	vendor	1	held	0	next	16/18	make	1
 b	Turtle Scale Gloves	now	0	chain	0	vendor	0	held	1	next	0/14	make	1
-== plus 10 Heavy Leather and thread
+== plus 12 Heavy Leather and thread
 c	Turtle Scale Breastplate	now	1	chain	2	vendor	2	held	0	next	0/18	make	2
 c	Turtle Scale Gloves	now	0	chain	0	vendor	0	held	1	next	0/14	make	2
 == enough for all four

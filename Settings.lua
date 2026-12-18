@@ -270,7 +270,7 @@ function BuildConfigFrame()
         yr = AddCheck(fpage, yr, "Alert when you can make the rest", "A sound and a message when your bags hold enough to make the rest of a bar.", g, st, R + 4)
         yr = AddCheck(fpage, yr, "Sound at a station you can craft at", "A short sound when you reach an anvil, forge or fire and a bar becomes ready there.",
             function() return settings.stationSound end, function(v) settings.stationSound = v or nil end, R + 4)
-        yr = AddCheck(fpage, yr, "Sound when I can make another", "A short sound when what you gather makes one more of something your bars need (5 Heavy Leather: another Thick Leather).",
+        yr = AddCheck(fpage, yr, "Sound when I can make another", "A short sound when what you gather makes one more of something your bars need (6 Heavy Leather: another Thick Leather).",
             function() return settings.makeMoreSound end, function(v) settings.makeMoreSound = v or nil; makeMoreUnits = nil; if v then CheckMakeMoreSoon() end end, R + 4)
         g, st = Flag("bagSpaceWarn")
         yr = AddCheck(fpage, yr, "Bag space warnings", "A warning when your bags are nearly full, and when they're full.", g, st, R + 4)
@@ -499,7 +499,7 @@ function BuildConfigFrame()
             if v then PlayStationSound(true) end
         end)
     y = AddCheck(page, y, "Sound when I can make another",
-        "A short sound and a chat line when what you've gathered makes one more of something your bars need: 5 more Heavy Leather is another Thick Leather for a recipe that uses it. Uses the sound picked below.",
+        "A short sound and a chat line when what you've gathered makes one more of something your bars need: 6 more Heavy Leather is another Thick Leather for a recipe that uses it. Uses the sound picked below.",
         function() return settings.makeMoreSound end,
         function(v)
             settings.makeMoreSound = v or nil
