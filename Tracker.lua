@@ -2241,12 +2241,15 @@ DISPLAY_MODES = {
 -- Whether the default objective tracker has been hidden, typically by an
 -- addon with its own quest tracker (Questie's, which is on by default,
 -- hides it and keeps it hidden).
-function IsTrackerHidden()
+-- A replacement quest tracker (Questie's) is in use.
+function ReplacementTrackerOn()
     local questie = _G.Questie
-    if type(questie) == "table" and type(questie.db) == "table"
-        and type(questie.db.profile) == "table" and questie.db.profile.trackerEnabled then
-        return true
-    end
+    return type(questie) == "table" and type(questie.db) == "table"
+        and type(questie.db.profile) == "table" and questie.db.profile.trackerEnabled and true or false
+end
+
+function IsTrackerHidden()
+    if ReplacementTrackerOn() then return true end
     local frame = ObjectiveTrackerFrame
     if frame and frame.IsShown then
         return not frame:IsShown() or (frame.GetAlpha and frame:GetAlpha() < 0.05)
@@ -2254,11 +2257,28 @@ function IsTrackerHidden()
     return false
 end
 
+-- A tracker with nothing in it (no quests tracked) hides itself, and
+-- BarTab's sections, once drawn into it, show it again. So a hidden tracker
+-- first gets a try (2 seconds); only if it's still hidden then (another
+-- addon hid it) do the bars move to BarTab's own window. Seen shown again,
+-- it gets a fresh try next time.
+trackerProbe = nil
+
 function UsePanel()
     local mode = settings.displayMode or "auto"
     if mode == "window" then return true end
     if mode == "tracker" then return false end
-    return IsTrackerHidden()
+    if not IsTrackerHidden() then
+        trackerProbe = nil
+        return false
+    end
+    if trackerAvailable and _G.ObjectiveTrackerFrame and not trackerProbe and not ReplacementTrackerOn() then
+        trackerProbe = GetTime()
+        C_Timer.After(2.1, function() UpdateBars() end)
+        return false
+    end
+    if trackerProbe and GetTime() - trackerProbe < 2 then return false end
+    return true
 end
 
 -- Notice when something hides or shows the tracker.

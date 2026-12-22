@@ -1,0 +1,5 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+hidden, first look: window?	False
+a second later: window?	False
+still hidden after 2 s: window?	True
+shown again: window?	False	probe cleared:	True
