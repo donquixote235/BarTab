@@ -7549,6 +7549,14 @@ function SetMaterialMode(profession, mode)
 end
 
 -- An ingredient bar that a material or recipe bar stands in for.
+-- An Inactive recipe's ingredient bar, shown on one bar for the recipe
+-- (unless its profession shows each ingredient: Inactive itself is a group
+-- without a layout of its own, so it's the profession's that counts).
+function IsInactiveRecipePart(item)
+    return item.inactive and item.recipeID and not item.container and not item.altNeed and not item.virtual
+        and not IsOutputBar(item) and item.profession and MaterialMode(item.profession) ~= "ingredient"
+end
+
 function IsMaterialModeBar(item)
     if not item.recipeID or item.container or item.altNeed or item.virtual or item.inactive then return false end
     if IsOutputBar(item) then return false end
@@ -7923,6 +7931,20 @@ function SyncMaterialBars()
             end
             entry.recipes[#entry.recipes + 1] = key
             if (item.order or 0) < entry.order then entry.order = item.order or 0 end
+        elseif IsInactiveRecipePart(item) then
+            -- Inactive: one bar per recipe, as in a profession shown per
+            -- recipe (or per material: an inactive recipe's materials don't
+            -- count toward the material bars), not a bar per ingredient.
+            local recKey = "rec:" .. item.recipeID
+            local entry = wanted[recKey]
+            if not entry then
+                entry = { recipe = true, inactive = true, profession = GetGroup(item), recipeID = item.recipeID,
+                    name = GetRecipeName(item.recipeID) or DisplayName(item), recipes = {}, order = item.order or 0,
+                    requestFor = item.requestFor, requestLabel = item.requestFor and item.label or nil }
+                wanted[recKey] = entry
+            end
+            entry.recipes[#entry.recipes + 1] = key
+            if (item.order or 0) < entry.order then entry.order = item.order or 0 end
         elseif IsMaterialModeBar(item) then
             -- Material bars: gathered per recipe first (below), so every
             -- ingredient a recipe takes gets counted, tracked as a bar or not.
@@ -7987,6 +8009,7 @@ function SyncMaterialBars()
         end)
         item.recipes = entry.recipes
         item.profession, item.order = entry.profession, entry.order
+        item.inactive = entry.inactive or nil
         if entry.recipe then
             -- Counted in materials: "1 / 3 materials", headed with the recipe.
             item.forRecipe, item.label, item.name = entry.recipeID, entry.requestLabel or entry.name, "materials"

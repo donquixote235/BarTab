@@ -1,0 +1,15 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Turtle Scale Gloves (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+CHAT BarTab: Tracking Turtle Scale Breastplate (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+--	both active
+active   Turtle Scale Breastplate: materials
+active   Turtle Scale Gloves: materials
+CHAT BarTab: Moved Turtle Scale Gloves to Inactive.
+--	gloves moved to Inactive
+active   Turtle Scale Breastplate: materials
+inactive Turtle Scale Gloves: materials
+--	profession shown per ingredient
+active   Turtle Scale Breastplate: Thick Leather
+active   Turtle Scale Breastplate: Turtle Scale
+inactive Turtle Scale Gloves: Thick Leather
+inactive Turtle Scale Gloves: Turtle Scale

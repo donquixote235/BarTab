@@ -153,6 +153,8 @@ function IsShown(item)
     -- tracked (for shopping, rules and crafting) but the material bars stand
     -- in for them on screen.
     if IsMaterialModeBar(item) then return false end
+    -- An Inactive recipe: one bar for the recipe stands in for its ingredients.
+    if IsInactiveRecipePart(item) then return false end
     -- Vendor-bought ingredients (vials, thread), unless settings say show them.
     if HidesVendorMaterial(item) then return false end
     -- Fill-up bars only show while you have the item they fill.
