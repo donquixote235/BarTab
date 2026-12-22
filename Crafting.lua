@@ -984,6 +984,29 @@ function AfterCraftDone(recipeID, reason, tries)
                 end
             end
         end
+        -- A stop rule says how long to keep it ("stop tracking at 240", "when
+        -- it turns gray"): that wins over untracking or shelving it after a
+        -- craft (an appearance recipe comes with "untrack after crafting").
+        -- The stop rule removes it when it's reached.
+        for _, item in pairs(trackedItems) do
+            if item.recipeID == recipeID and not item.container
+                and (item.afterCraft == "untrack" or item.afterCraft == "inactive") then
+                if item.untilSkill then
+                    local rank = GetProfessionSkill(item)
+                    if not rank or rank < item.untilSkill then
+                        CraftLog("after-craft waits for the stop rule: skill " .. tostring(rank) .. " of " .. item.untilSkill)
+                        return
+                    end
+                elseif item.untilColor then
+                    local color = GetRecipeColor(recipeID)
+                    if AtMaxSkill(item) then color = "gray" end
+                    if not color or COLOR_RANK[color] < (COLOR_RANK[item.untilColor] or 9) then
+                        CraftLog("after-craft waits for the stop rule: " .. tostring(color) .. ", stops at " .. item.untilColor)
+                        return
+                    end
+                end
+            end
+        end
     end
     -- The rule is the recipe's: if any of its bars has one, it applies to
     -- them all (set from one bar before 1.60.1.21, it could be on just one

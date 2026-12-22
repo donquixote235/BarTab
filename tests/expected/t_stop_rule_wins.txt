@@ -1,0 +1,10 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+crafted at 236, bars:	1
+CHAT BarTab: Leatherworking reached 240; stopped tracking Thick Leather.
+reached 240, bars:	0
+CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+CHAT BarTab: Thick Leather crafted; untracked 1 bar(s).
+CHAT BarTab: Type /bartab undo to bring back Heavy Leather for Thick Leather.
+CHAT BarTab: Type /bartab undo to bring back Heavy Leather for Thick Leather.
+no stop rule, after a craft, bars:	0
