@@ -1449,6 +1449,8 @@ function MarkedName(item)
     local name = DisplayName(item)
     local recipeID = item.recipeID or item.forRecipe
     if not recipeID or item.container then return name end
+    -- At the top skill nothing gives a point: gray.
+    if item.profession and AtMaxSkill(item) then return MarkWithColor(name, "gray") end
     return MarkWithColor(name, RecipeColorForDisplay(recipeID))
 end
 

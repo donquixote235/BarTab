@@ -1591,6 +1591,32 @@ skillResumeWatcher:SetScript("OnEvent", function()
     if skillResume and skillResume.waiting then ResumeSkillCraftSoon(0.3) end
 end)
 
+-- Now and then the game makes one of a batch and stops, without a word (a
+-- profession loaded a moment before, it seems): asking again works. So when
+-- no next craft starts within 2 seconds of one finishing, and nothing ended
+-- the batch on purpose (moving or Escape interrupts it, a stop rule ends
+-- it), BarTab asks for the rest, up to 3 times a batch.
+function WatchBatchCarriesOn(job)
+    local done = job.done
+    C_Timer.After(2, function()
+        if crafting ~= job or job.done ~= done then return end
+        if CastingNow() or IsRepeatingCraft() or InCombatLockdown() then return end
+        local left = job.amount - job.done
+        local can = GetCraftableCount(job.id) or 0
+        if left < 1 or can < 1 then
+            CraftLog("batch ended after " .. done .. " of " .. job.amount .. " (no materials for more)")
+            crafting = nil
+            QueueAfterCraft(job.id)
+            return
+        end
+        if (job.resumes or 0) >= 3 then return end
+        job.resumes = (job.resumes or 0) + 1
+        CraftLog("batch stopped after " .. done .. " of " .. job.amount .. "; asking for the other " .. math.min(left, can))
+        job.last = GetTime()
+        pcall(C_TradeSkillUI.CraftRecipe, job.id, math.min(left, can))
+    end)
+end
+
 function OnCraftSucceeded(spellID)
     lastCraftRecipe = spellID
     if skillResume and skillResume.recipeID == spellID then
@@ -1615,6 +1641,8 @@ function OnCraftSucceeded(spellID)
         if crafting.done >= crafting.amount then
             crafting = nil
             QueueAfterCraft(spellID)
+        else
+            WatchBatchCarriesOn(crafting)
         end
         return
     end
@@ -1652,6 +1680,14 @@ function GetRecipeColor(recipeID)
     local difficulty = info.relativeDifficulty
     if difficulty == nil then difficulty = info.difficulty end
     return difficulty ~= nil and DIFFICULTY_COLORS[difficulty] or nil
+end
+
+-- The highest skill a profession goes to: nothing gives a point there.
+PROFESSION_MAX_SKILL = 300
+
+function AtMaxSkill(item)
+    local ok, rank = pcall(GetProfessionSkill, item)
+    return ok and rank ~= nil and rank >= PROFESSION_MAX_SKILL
 end
 
 function ColorText(color)
@@ -2008,6 +2044,9 @@ function CheckSkillLimits()
                 local color = colorCache[item.recipeID]
                 if color == nil then
                     color = GetRecipeColor(item.recipeID) or false
+                    -- At the top skill (300) nothing gives a point any more:
+                    -- gray, whatever the game reports or if it's not loaded.
+                    if AtMaxSkill(item) then color = "gray" end
                     colorCache[item.recipeID] = color
                 end
                 if color and COLOR_RANK[color] >= (COLOR_RANK[item.untilColor] or 9) then

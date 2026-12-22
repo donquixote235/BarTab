@@ -1,0 +1,5 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+at 299, bars:	2
+CHAT BarTab: Thick Leather turned gray; stopped tracking it.
+at 300, bars:	0

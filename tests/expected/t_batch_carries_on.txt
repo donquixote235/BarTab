@@ -1,0 +1,7 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Thick Leather (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+-- stops after 1 of 5
+CraftRecipe	20650	4
+-- interrupted after 1 of 5 (crafting cleared by the interrupt)
+-- out of materials after 1 of 5
+crafting after:	None
