@@ -11205,7 +11205,7 @@ end
 function RecipeCooldownLeft(recipeID)
     if C_TradeSkillUI and C_TradeSkillUI.GetRecipeCooldown then
         local ok, left = pcall(C_TradeSkillUI.GetRecipeCooldown, recipeID)
-        if ok and type(left) == "number" then return left end
+        if ok and type(left) == "number" and not (issecretvalue and issecretvalue(left)) then return left end
     end
     local start, duration
     if C_Spell and C_Spell.GetSpellCooldown then
@@ -11216,6 +11216,10 @@ function RecipeCooldownLeft(recipeID)
         if ok then start, duration = s, d end
     end
     if type(start) ~= "number" or type(duration) ~= "number" then return nil end
+    -- In combat the game can hand back cooldowns as secret values that
+    -- addons may not compare or do sums with: unknown for now (it's read
+    -- again later).
+    if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return nil end
     -- (A global cooldown of a second or two isn't the recipe's.)
     if start == 0 or duration <= 2 then return 0 end
     return math.max(0, start + duration - GetTime())
@@ -11246,7 +11250,8 @@ function ScanItemCooldowns()
     for itemID, name in pairs(COOLDOWN_ITEMS) do
         if CountOwned(itemID) > 0 then
             local ok, start, duration = pcall(getCooldown, itemID)
-            if ok and type(start) == "number" and type(duration) == "number" then
+            if ok and type(start) == "number" and type(duration) == "number"
+                and not (issecretvalue and (issecretvalue(start) or issecretvalue(duration))) then
                 local left = (start > 0 and duration > 2) and math.max(0, start + duration - GetTime()) or 0
                 NoteCooldown("i" .. itemID, GetItemNameByID(itemID) or name, left)
             end
