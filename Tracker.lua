@@ -2274,6 +2274,21 @@ function SavePanelPosition(frame)
     settings.panelPosition = { x = left * scale, y = top * scale - UIParent:GetHeight() }
 end
 
+-- Where the default tracker sits, in UIParent's terms, if that's a real
+-- place on screen: a tracker another addon hid can report 0, 0 (which put
+-- the window in the bottom-left corner).
+function TrackerSpot()
+    local tracker = ObjectiveTrackerFrame
+    if not (tracker and tracker.GetLeft) then return nil end
+    local left, top = tracker:GetLeft(), tracker:GetTop()
+    if not left or not top then return nil end
+    local scale = tracker:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    left, top = left * scale, top * scale
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    if left < 1 or top < height * 0.25 or left > width - 50 or top > height + 1 then return nil end
+    return left, top
+end
+
 -- Saved spot, else just under the replacement tracker (Questie's), else
 -- where the default tracker sits.
 function PlacePanel()
@@ -2286,9 +2301,9 @@ function PlacePanel()
     elseif _G.Questie_BaseFrame then
         frame:SetPoint("TOPLEFT", _G.Questie_BaseFrame, "BOTTOMLEFT", 0, -10)
         frame.underOtherTracker = true
-    elseif ObjectiveTrackerFrame and ObjectiveTrackerFrame:GetLeft() then
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT",
-            ObjectiveTrackerFrame:GetLeft(), ObjectiveTrackerFrame:GetTop() or 600)
+    elseif TrackerSpot() then
+        local left, top = TrackerSpot()
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
     else
         frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -90, -260)
     end

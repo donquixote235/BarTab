@@ -1,0 +1,4 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+tracker on screen:	1100	600
+hidden tracker at 0, 0:	None
+tracker with no position:	None
