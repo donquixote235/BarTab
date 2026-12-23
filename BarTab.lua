@@ -426,6 +426,7 @@ function ShowBarTooltip(owner)
     local barCrafts = GetBarCraftCount(item)
 
     GameTooltip:SetText(DisplayName(item))
+    pcall(AddEnchantTargetLine, item.recipeID)
     if item.label and IsOutputBar(item) then
         GameTooltip:AddLine(("Making: %s, until you have %d"):format(item.name, item.goal), 0.8, 0.8, 0.8)
         -- Toward the next craft past what you can make (or could, buying

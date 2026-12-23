@@ -1,0 +1,17 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+menu	None (click the item yourself)	
+menu	Willow Bracers of the Sorcerer (Equipped)	
+menu	Rough Bracers	
+menu	Don't ask before replacing an enchant or binding the item	(checkbox)
+not an enchant:	None
+CHAT BarTab: Enchant Bracer - Lesser Stamina: each click enchants Willow Bracers of the Sorcerer (Equipped).
+CraftEnchant	13501	3	slot 9
+CraftEnchant	13501	1	bag 0 slot 3
+CHAT BarTab: Willow Bracers of the Sorcerer isn't equipped or in your bags any more; Enchant Bracer - Lesser Stamina goes back to None (click the item to enchant it).
+CraftRecipe	13501	1
+target now:	None
+CHAT BarTab: Enchant Bracer - Lesser Stamina: each click enchants Rough Bracers.
+CraftEnchant	13501	1	bag 0 slot 1
+box not ticked, answered:	0
+CHAT BarTab: Enchant Bracer - Lesser Stamina: replaces the item's enchant and binds it without asking.
+box ticked, answered:	1

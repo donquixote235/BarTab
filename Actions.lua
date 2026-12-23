@@ -552,6 +552,8 @@ ShowItemMenu = function(owner, itemKey, fromRecipeBar)
     elseif item.recipeID then
         local focusEntry = RecipeFocusMenuEntry(item.recipeID, DisplayName(item))
         if focusEntry then entries[#entries + 1] = focusEntry end
+        local okEnchant, enchantEntry = pcall(EnchantTargetMenuEntry, item.recipeID)
+        if okEnchant and enchantEntry then entries[#entries + 1] = enchantEntry end
     end
 
     -- A plain material bar (no recipe) can be given to the recipe selected

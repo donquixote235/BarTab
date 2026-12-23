@@ -227,7 +227,7 @@ function CraftNow(item, amount)
     if silent.loaded then silent.keepUntil = GetTime() + SILENT_KEEP end
     recentlyStopped[item.recipeID] = nil -- a new click: craft it again
     crafting = { id = item.recipeID, amount = amount, done = 0, last = GetTime() }
-    local ok, err = pcall(C_TradeSkillUI.CraftRecipe, item.recipeID, amount)
+    local ok, err = CraftCall(item.recipeID, amount)
     if not ok then
         crafting = nil
         Print("Craft failed: " .. tostring(err))
@@ -1624,6 +1624,11 @@ function WatchBatchCarriesOn(job)
     C_Timer.After(2, function()
         if crafting ~= job or job.done ~= done then return end
         if CastingNow() or IsRepeatingCraft() or InCombatLockdown() then return end
+        -- Waiting on you: "replace the enchant?" or "this will bind it".
+        if StaticPopup_Visible and (StaticPopup_Visible("REPLACE_ENCHANT") or StaticPopup_Visible("BIND_ENCHANT")) then
+            WatchBatchCarriesOn(job)
+            return
+        end
         local left = job.amount - job.done
         local can = GetCraftableCount(job.id) or 0
         if left < 1 or can < 1 then
@@ -1636,7 +1641,7 @@ function WatchBatchCarriesOn(job)
         job.resumes = (job.resumes or 0) + 1
         CraftLog("batch stopped after " .. done .. " of " .. job.amount .. "; asking for the other " .. math.min(left, can))
         job.last = GetTime()
-        pcall(C_TradeSkillUI.CraftRecipe, job.id, math.min(left, can))
+        CraftCall(job.id, math.min(left, can))
     end)
 end
 
@@ -8063,6 +8068,7 @@ end
 
 function AddRecipeBarTooltip(item)
     GameTooltip:SetText(item.label or "Recipe")
+    pcall(AddEnchantTargetLine, item.forRecipe)
     local units, needed, have, planned = RecipeBarCounts(item)
     GameTooltip:AddLine(("You have %d of %d materials; enough for %d of %d planned %s."):format(units, needed,
         have, planned, planned == 1 and "craft" or "crafts"), 1, 1, 1, true)
@@ -11877,3 +11883,225 @@ questIconWatcher:SetScript("OnEvent", function(_, event)
         Safe("quest icons", UpdateQuestLogIcons)()
     end
 end)
+
+-- Enchant targets -------------------------------------------------------------
+-- An enchant bar can be given the item it goes on (right-click > Enchant
+-- target): each click then casts the enchant onto that item, through
+-- C_TradeSkillUI.CraftEnchant, rather than leaving the cast waiting for you
+-- to click the item. Kept per character and recipe in
+-- settings.enchantTargets[character][recipeID] = { itemID, name, guid,
+-- slot (an equipped slot) }. The game's own "replace the enchant?" and
+-- "this will bind it" questions still come up; those are yours to answer.
+
+-- Which inventory types an enchant goes on, from its name ("Enchant Bracer
+-- - Lesser Stamina"). Weapon enchants go on any weapon; 2H ones only on
+-- two-handers.
+ENCHANT_SLOTS = {
+    ["bracer"] = { INVTYPE_WRIST = true },
+    ["chest"] = { INVTYPE_CHEST = true, INVTYPE_ROBE = true },
+    ["cloak"] = { INVTYPE_CLOAK = true },
+    ["boots"] = { INVTYPE_FEET = true },
+    ["gloves"] = { INVTYPE_HAND = true },
+    ["shield"] = { INVTYPE_SHIELD = true },
+    ["2h weapon"] = { INVTYPE_2HWEAPON = true },
+    ["weapon"] = { INVTYPE_WEAPON = true, INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true,
+        INVTYPE_WEAPONOFFHAND = true },
+}
+
+function EnchantSlotsFor(recipeID)
+    local name = GetRecipeName(recipeID)
+    if not name then return nil end
+    local kind = string.lower(name):match("^enchant ([%w%s]-) %- ")
+    return kind and ENCHANT_SLOTS[kind] or nil
+end
+
+function EnchantTargets()
+    settings.enchantTargets = settings.enchantTargets or {}
+    local key = CharacterKey()
+    settings.enchantTargets[key] = settings.enchantTargets[key] or {}
+    return settings.enchantTargets[key]
+end
+
+-- The item's equip location ("INVTYPE_WRIST"), known even before the game
+-- has the rest of the item's details.
+local function InvTypeOf(itemID)
+    local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if getInstant then
+        local ok, _, _, _, equipLoc = pcall(getInstant, itemID)
+        if ok and equipLoc and equipLoc ~= "" then return equipLoc end
+    end
+    return (select(9, GetItemInfo(itemID)))
+end
+
+local function LocationGUID(location)
+    if C_Item and C_Item.GetItemGUID and location then
+        local ok, guid = pcall(C_Item.GetItemGUID, location)
+        if ok then return guid end
+    end
+end
+
+-- Items an enchant could go on: equipped first, then your bags.
+-- { { itemID, name, slot | bag+bagSlot, equipped, guid } }
+function EnchantCandidates(recipeID)
+    local slots = EnchantSlotsFor(recipeID)
+    if not slots then return nil end
+    local list = {}
+    for slot = 1, 19 do
+        local itemID = GetInventoryItemID and GetInventoryItemID("player", slot)
+        if itemID and slots[InvTypeOf(itemID) or ""] then
+            local location = ItemLocation and ItemLocation.CreateFromEquipmentSlot
+                and ItemLocation:CreateFromEquipmentSlot(slot)
+            list[#list + 1] = { itemID = itemID, name = GetItemNameByID(itemID) or ("item " .. itemID),
+                slot = slot, equipped = true, guid = LocationGUID(location) }
+        end
+    end
+    local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+    for bag = 0, lastBag do
+        for bagSlot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local itemID = C_Container.GetContainerItemID and C_Container.GetContainerItemID(bag, bagSlot)
+            if itemID and slots[InvTypeOf(itemID) or ""] then
+                local location = ItemLocation and ItemLocation.CreateFromBagAndSlot
+                    and ItemLocation:CreateFromBagAndSlot(bag, bagSlot)
+                list[#list + 1] = { itemID = itemID, name = GetItemNameByID(itemID) or ("item " .. itemID),
+                    bag = bag, bagSlot = bagSlot, guid = LocationGUID(location) }
+            end
+        end
+    end
+    return list
+end
+
+-- Where the chosen item is now: an ItemLocation and its candidate entry, or
+-- nil if it's gone (sold, banked, broken down). Found by its GUID where the
+-- game gives one, else the same item in the same place, else the same item.
+function FindEnchantTarget(recipeID)
+    local target = EnchantTargets()[recipeID]
+    if not target then return nil end
+    local candidates = EnchantCandidates(recipeID) or {}
+    local found
+    for _, c in ipairs(candidates) do
+        if target.guid and c.guid == target.guid then found = c break end
+    end
+    if not found and target.slot then
+        for _, c in ipairs(candidates) do
+            if c.itemID == target.itemID and c.slot == target.slot then found = c break end
+        end
+    end
+    if not found then
+        -- Unequipped into your bags, or the other way round.
+        for _, c in ipairs(candidates) do
+            if c.itemID == target.itemID then found = c break end
+        end
+    end
+    if not found or not ItemLocation then return nil end
+    local location = found.equipped and ItemLocation:CreateFromEquipmentSlot(found.slot)
+        or ItemLocation:CreateFromBagAndSlot(found.bag, found.bagSlot)
+    return location, found
+end
+
+function EnchantAutoAccept()
+    settings.enchantAutoAccept = settings.enchantAutoAccept or {}
+    local key = CharacterKey()
+    settings.enchantAutoAccept[key] = settings.enchantAutoAccept[key] or {}
+    return settings.enchantAutoAccept[key]
+end
+
+-- The enchant BarTab last cast onto a chosen item, and when: only the
+-- questions that cast raises are answered for you.
+lastTargetedEnchant = nil
+
+-- Crafts the recipe, onto its enchant target if it has one. Returns what
+-- the game call returned (ok, err).
+function CraftCall(recipeID, amount)
+    if EnchantTargets()[recipeID] and C_TradeSkillUI.CraftEnchant then
+        local location, found = FindEnchantTarget(recipeID)
+        if location then
+            CraftLog(("enchanting %s (%s)"):format(found.name, found.equipped and "equipped" or "in bags"))
+            lastTargetedEnchant = { recipeID = recipeID, time = GetTime(), amount = amount or 1 }
+            return pcall(C_TradeSkillUI.CraftEnchant, recipeID, amount, nil, location)
+        end
+        local name = EnchantTargets()[recipeID].name or "Its item"
+        EnchantTargets()[recipeID] = nil
+        Print(("%s isn't equipped or in your bags any more; %s goes back to None (click the item to enchant it)."):format(
+            name, GetRecipeName(recipeID) or "the enchant"))
+    end
+    return pcall(C_TradeSkillUI.CraftRecipe, recipeID, amount)
+end
+
+-- "Enchant target" submenu for an enchant's bar.
+function EnchantTargetMenuEntry(recipeID)
+    local candidates = EnchantCandidates(recipeID)
+    if not candidates then return nil end
+    local recipeName = GetRecipeName(recipeID) or "This enchant"
+    local current = EnchantTargets()[recipeID]
+    local choices = {
+        { "None (click the item yourself)", function()
+            EnchantTargets()[recipeID] = nil
+            Print(recipeName .. ": no target; click the item when the cast asks for one.")
+        end, selected = current == nil },
+    }
+    -- Same name twice: say which is which.
+    local seen = {}
+    for _, c in ipairs(candidates) do seen[c.name] = (seen[c.name] or 0) + 1 end
+    for _, c in ipairs(candidates) do
+        local label = c.name .. (c.equipped and " (Equipped)" or (seen[c.name] > 1 and (" (bag " .. c.bag .. ")") or ""))
+        local isCurrent = current and ((current.guid and current.guid == c.guid)
+            or (not current.guid and current.itemID == c.itemID and current.slot == c.slot))
+        choices[#choices + 1] = { label, function()
+            EnchantTargets()[recipeID] = { itemID = c.itemID, name = c.name, guid = c.guid,
+                slot = c.equipped and c.slot or nil }
+            Print(("%s: each click enchants %s."):format(recipeName, label))
+        end, selected = isCurrent and true or false }
+    end
+    if #candidates == 0 then
+        choices[#choices + 1] = { "(nothing it can go on in your bags or equipped)", function() end }
+    end
+    -- Answering the game's questions for you (off by default): replacing
+    -- the item's enchant, and binding it to you.
+    choices[#choices + 1] = { "Don't ask before replacing an enchant or binding the item", function()
+        local auto = EnchantAutoAccept()
+        auto[recipeID] = (not auto[recipeID]) or nil
+        Print(("%s: %s"):format(recipeName, auto[recipeID]
+            and "replaces the item's enchant and binds it without asking."
+            or "asks before replacing an enchant or binding the item, as the game does."))
+    end, check = true, isSelected = function() return EnchantAutoAccept()[recipeID] and true or false end }
+    return { "Enchant target", choices = choices }
+end
+
+-- "Enchants: Willow Bracers (equipped)" on the bar's tooltip.
+function AddEnchantTargetLine(recipeID)
+    local target = recipeID and EnchantTargets()[recipeID]
+    if not target then return end
+    local _, found = FindEnchantTarget(recipeID)
+    if found then
+        GameTooltip:AddLine(("Enchants: %s%s"):format(found.name, found.equipped and " (equipped)" or ""), 0.6, 0.8, 1)
+    else
+        GameTooltip:AddLine(("Enchants: %s (not in your bags or equipped)"):format(target.name or "?"), 1, 0.5, 0.25)
+    end
+end
+
+-- "Replace the enchant?" and "This will bind it to you", answered yes for a
+-- recipe with "Don't ask..." ticked, while BarTab is casting it onto its
+-- chosen item (a batch included). Any other time the game asks as usual.
+ENCHANT_ANSWERS = { REPLACE_ENCHANT = "ReplaceEnchant", BIND_ENCHANT = "BindEnchant" }
+
+function AnswerEnchantQuestion(which)
+    local cast = lastTargetedEnchant
+    if not cast or not EnchantAutoAccept()[cast.recipeID] then return end
+    -- The batch is still going (or it's the moment after the cast).
+    local ours = (crafting and crafting.id == cast.recipeID) or GetTime() - cast.time < 10
+    if not ours then return end
+    local answer = _G[ENCHANT_ANSWERS[which]]
+    if type(answer) ~= "function" then return end
+    C_Timer.After(0, function()
+        if not (StaticPopup_Visible and StaticPopup_Visible(which)) then return end
+        CraftLog("answered " .. which .. " for " .. tostring(cast.recipeID))
+        local ok = pcall(answer)
+        if ok and StaticPopup_Hide then StaticPopup_Hide(which) end
+    end)
+end
+
+if hooksecurefunc and StaticPopup_Show then
+    hooksecurefunc("StaticPopup_Show", function(which)
+        if ENCHANT_ANSWERS[which] then Safe("enchant questions", AnswerEnchantQuestion)(which) end
+    end)
+end
