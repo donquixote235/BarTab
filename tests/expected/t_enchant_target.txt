@@ -16,3 +16,5 @@ box not ticked, answered:	0
 CHAT BarTab: Enchant Bracer - Lesser Stamina: replaces the item's enchant and binds it without asking.
 box ticked, answered:	1
 profession's own question, answered:	2
+CHAT BarTab: The game didn't take BarTab's answer to its question, so it closed without enchanting. BarTab will leave those questions to you this session; click the bar again and answer Yes.
+after the game ignored it, answered:	3

@@ -12108,23 +12108,25 @@ function EnchantQuestionShowing()
     end
 end
 
+-- Set once the game has ignored BarTab's answer this session: from then on
+-- the questions are left to you (an ignored Yes closes the dialog and the
+-- enchant with it).
+enchantAnswerIgnored = false
+
 function AnswerEnchantQuestion(which)
     local cast = lastTargetedEnchant
     if not cast then CraftLog(which .. ": not a cast onto a chosen item") return end
     if not EnchantAutoAccept()[cast.recipeID] then CraftLog(which .. ": \"Don't ask\" is off") return end
+    if enchantAnswerIgnored then CraftLog(which .. ": left to you (the game ignored BarTab's answer before)") return end
     -- The batch is still going (or it's the moment after the cast).
     local ours = (crafting and crafting.id == cast.recipeID) or GetTime() - cast.time < 15
     if not ours then CraftLog(which .. ": the cast was too long ago") return end
-    local tries = 0
+    if cast.answering then return end
     local function Click()
-        tries = tries + 1
         local name = StaticPopup_Visible and StaticPopup_Visible(which)
         local dialog = name and _G[name]
-        if not dialog then
-            -- (The dialog can show a moment after the event.)
-            if tries < 5 then C_Timer.After(0.1, Click) else CraftLog(which .. ": no dialog showed") end
-            return
-        end
+        if not dialog then return false end
+        cast.answering = true
         CraftLog("answering " .. which .. " for " .. tostring(cast.recipeID))
         local button = dialog.button1 or (dialog.GetButton and dialog:GetButton(1))
         if button and button.Click then
@@ -12132,8 +12134,30 @@ function AnswerEnchantQuestion(which)
         elseif StaticPopup_OnClick then
             StaticPopup_OnClick(dialog, 1)
         end
+        -- Did the game take it? The enchant starts casting if so.
+        C_Timer.After(0.6, function()
+            cast.answering = nil
+            if CastingNow() or (crafting and crafting.cast) then
+                CraftLog(which .. ": answered; the enchant is casting")
+                return
+            end
+            CraftLog(which .. ": answered, but nothing started casting")
+            enchantAnswerIgnored = true
+            Print("The game didn't take BarTab's answer to its question, so it closed without enchanting. "
+                .. "BarTab will leave those questions to you this session; click the bar again and answer Yes.")
+        end)
+        return true
     end
-    C_Timer.After(0, Click)
+    -- Right away while it's still part of your click, if the dialog is up
+    -- already; else as soon as it shows.
+    if Click() then return end
+    local tries = 0
+    local function Later()
+        tries = tries + 1
+        if Click() then return end
+        if tries < 5 then C_Timer.After(0.1, Later) else CraftLog(which .. ": no dialog showed") end
+    end
+    C_Timer.After(0, Later)
 end
 
 enchantQuestionWatcher = CreateFrame("Frame")

@@ -45,6 +45,8 @@ print("target now:", NS.EnchantTargets()[13501])
 
 -- "Replace the enchant?" answered only with the box ticked.
 local answered = 0
+local castStarts = true
+NS.CastingNow = function() return castStarts end
 StaticPopup1 = { button1 = { Click = function() answered = answered + 1 end } }
 StaticPopup_Visible = function() return "StaticPopup1" end
 entry = NS.EnchantTargetMenuEntry(13501)
@@ -60,3 +62,10 @@ print("box ticked, answered:", answered)
 NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
 NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
 print("profession's own question, answered:", answered)
+-- The game ignores the answer (nothing casts): said once, then left to you.
+castStarts = false
+NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
+NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
+print("after the game ignored it, answered:", answered)
