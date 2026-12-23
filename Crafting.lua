@@ -728,6 +728,7 @@ end
 -- action: what to do ("one", "fit", "max"); by default whatever this click
 -- (with its modifier) is set to do.
 function CraftItem(itemKey, action)
+    lastCraftClick = GetTime() -- (your click or key press: see AnswerEnchantQuestion)
     local item = trackedItems[itemKey]
     if item and item.notLearned then
         local okWhere, where = pcall(RecipeSources, item.recipeName)
@@ -12026,6 +12027,17 @@ function CraftCall(recipeID, amount)
     if EnchantTargets()[recipeID] and C_TradeSkillUI.CraftEnchant then
         local location, found = FindEnchantTarget(recipeID)
         if location then
+            -- One at a time: once the item has the enchant, the game asks
+            -- before each next one ("replace it?"), which ends a batch, and
+            -- only a click of yours can answer it.
+            if (amount or 1) > 1 then
+                if crafting and crafting.id == recipeID then crafting.amount = crafting.done + 1 end
+                if not enchantOneSaid then
+                    enchantOneSaid = true
+                    Print("Enchanting a chosen item goes one cast per click: the game asks before each enchant after the first.")
+                end
+                amount = 1
+            end
             CraftLog(("enchanting %s (%s)"):format(found.name, found.equipped and "equipped" or "in bags"))
             lastTargetedEnchant = { recipeID = recipeID, time = GetTime(), amount = amount or 1 }
             return pcall(C_TradeSkillUI.CraftEnchant, recipeID, amount, nil, location)
@@ -12122,6 +12134,12 @@ function AnswerEnchantQuestion(which)
     local ours = (crafting and crafting.id == cast.recipeID) or GetTime() - cast.time < 15
     if not ours then CraftLog(which .. ": the cast was too long ago") return end
     if cast.answering then return end
+    -- Only as part of your click or key press: the game ignores an answer
+    -- an addon gives at any other time (and calls it a blocked action).
+    if not lastCraftClick or GetTime() - lastCraftClick > 1 then
+        CraftLog(which .. ": not part of a click; left to you")
+        return
+    end
     local function Click()
         local name = StaticPopup_Visible and StaticPopup_Visible(which)
         local dialog = name and _G[name]
@@ -12135,9 +12153,10 @@ function AnswerEnchantQuestion(which)
             StaticPopup_OnClick(dialog, 1)
         end
         -- Did the game take it? The enchant starts casting if so.
+        local before = castStarts[cast.recipeID]
         C_Timer.After(0.6, function()
             cast.answering = nil
-            if CastingNow() or (crafting and crafting.cast) then
+            if CastingNow() or (castStarts[cast.recipeID] and castStarts[cast.recipeID] ~= before) then
                 CraftLog(which .. ": answered; the enchant is casting")
                 return
             end

@@ -5,7 +5,8 @@ menu	Rough Bracers
 menu	Don't ask before replacing an enchant or binding the item	(checkbox)
 not an enchant:	None
 CHAT BarTab: Enchant Bracer - Lesser Stamina: each click enchants Willow Bracers of the Sorcerer (Equipped).
-CraftEnchant	13501	3	slot 9
+CHAT BarTab: Enchanting a chosen item goes one cast per click: the game asks before each enchant after the first.
+CraftEnchant	13501	1	slot 9
 CraftEnchant	13501	1	bag 0 slot 3
 CHAT BarTab: Willow Bracers of the Sorcerer isn't equipped or in your bags any more; Enchant Bracer - Lesser Stamina goes back to None (click the item to enchant it).
 CraftRecipe	13501	1
@@ -16,5 +17,6 @@ box not ticked, answered:	0
 CHAT BarTab: Enchant Bracer - Lesser Stamina: replaces the item's enchant and binds it without asking.
 box ticked, answered:	1
 profession's own question, answered:	2
+not part of a click, answered:	2
 CHAT BarTab: The game didn't take BarTab's answer to its question, so it closed without enchanting. BarTab will leave those questions to you this session; click the bar again and answer Yes.
 after the game ignored it, answered:	3

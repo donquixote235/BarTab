@@ -52,20 +52,30 @@ StaticPopup_Visible = function() return "StaticPopup1" end
 entry = NS.EnchantTargetMenuEntry(13501)
 entry.choices[2][2]() -- the bracers in the bag
 NS.CraftCall(13501, 1)
+NS.lastCraftClick = W.now -- part of your click
 NS.AnswerEnchantQuestion("REPLACE_ENCHANT"); RunTimers(1)
 print("box not ticked, answered:", answered)
 entry.choices[#entry.choices][2]()
+NS.lastCraftClick = W.now
 NS.AnswerEnchantQuestion("REPLACE_ENCHANT"); RunTimers(1)
 print("box ticked, answered:", answered)
 
 -- Enchanting from the profession asks with its own dialog.
 NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.lastCraftClick = W.now
 NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
 print("profession's own question, answered:", answered)
+-- Not part of a click (a batch BarTab carries on by itself): left to you.
+W.now = W.now + 5
+NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
+print("not part of a click, answered:", answered)
 -- The game ignores the answer (nothing casts): said once, then left to you.
 castStarts = false
 NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.lastCraftClick = W.now
 NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
 NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.lastCraftClick = W.now
 NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
 print("after the game ignored it, answered:", answered)
