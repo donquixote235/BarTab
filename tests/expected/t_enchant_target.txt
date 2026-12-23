@@ -15,3 +15,4 @@ CraftEnchant	13501	1	bag 0 slot 1
 box not ticked, answered:	0
 CHAT BarTab: Enchant Bracer - Lesser Stamina: replaces the item's enchant and binds it without asking.
 box ticked, answered:	1
+profession's own question, answered:	2

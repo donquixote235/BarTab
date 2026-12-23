@@ -55,3 +55,8 @@ print("box not ticked, answered:", answered)
 entry.choices[#entry.choices][2]()
 NS.AnswerEnchantQuestion("REPLACE_ENCHANT"); RunTimers(1)
 print("box ticked, answered:", answered)
+
+-- Enchanting from the profession asks with its own dialog.
+NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
+NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
+print("profession's own question, answered:", answered)

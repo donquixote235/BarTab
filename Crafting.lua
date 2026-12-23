@@ -242,8 +242,17 @@ function CraftNow(item, amount)
     -- loaded behind the scenes, the game takes no craft until the next key
     -- press or click, so say so sooner.)
     local justLoaded = silent.loaded and silent.loadedAt and GetTime() - silent.loadedAt < 1
-    C_Timer.After(justLoaded and 1 or 3, function()
+    local function NoCast()
         if crafting ~= started or started.cast or CastingNow() then return end
+        -- The game is asking first ("replace the enchant?"): the craft waits
+        -- on your answer, so wait with it.
+        local okAsk, asking = pcall(EnchantQuestionShowing)
+        if okAsk and asking then
+            started.last = GetTime()
+            if silent.loaded then silent.keepUntil = GetTime() + SILENT_KEEP end
+            C_Timer.After(1, NoCast)
+            return
+        end
         CraftLog("no cast; waiting for another click")
         crafting = nil
         if chainJob then
@@ -257,7 +266,8 @@ function CraftNow(item, amount)
             Print(("The game didn't start crafting %s; click the bar or press your craft key again (%s is ready now)."):format(
                 GetRecipeName(item.recipeID) or DisplayName(item), item.profession or "the profession"))
         end
-    end)
+    end
+    C_Timer.After(justLoaded and 1 or 3, NoCast)
     -- Long batches say how long they'll take.
     local each = CraftSeconds(item.recipeID)
     local okGoal, goal = pcall(SkillGoalOf, item)
@@ -636,6 +646,7 @@ function CraftTick()
     if ProfessionsOpen() then
         silent.loaded = nil -- the visible window owns it now
     elseif crafting or craftJob or chainJob or IsMouseOverCraftBar() or InCombatLockdown()
+        or (EnchantQuestionShowing and EnchantQuestionShowing())
         or CastingNow() or IsRepeatingCraft() or GetTime() < (silent.keepUntil or 0) then
         silent.idle = nil
     else
@@ -12084,7 +12095,18 @@ end
 -- chosen item (a batch included). Any other time the game asks as usual.
 -- The answer is the dialog's own Yes button, so it does just what your
 -- click would. Watched both ways: the game's event, and the dialog showing.
-ENCHANT_QUESTIONS = { REPLACE_ENCHANT = true, BIND_ENCHANT = true }
+-- (Enchanting from the profession asks with its own dialog,
+-- REPLACE_TRADESKILL_ENCHANT, rather than the one for an enchant you then
+-- click onto an item.)
+ENCHANT_QUESTIONS = { REPLACE_ENCHANT = true, BIND_ENCHANT = true, REPLACE_TRADESKILL_ENCHANT = true }
+
+-- The enchant question showing now, if any.
+function EnchantQuestionShowing()
+    if not StaticPopup_Visible then return nil end
+    for which in pairs(ENCHANT_QUESTIONS) do
+        if StaticPopup_Visible(which) then return which end
+    end
+end
 
 function AnswerEnchantQuestion(which)
     local cast = lastTargetedEnchant
