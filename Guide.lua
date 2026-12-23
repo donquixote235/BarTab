@@ -15,6 +15,10 @@ GUIDE_PAGES = {
         title = "What's new",
         -- One line each, joined once (a long chain of .. nests too deep for Lua).
         text = table.concat({
+            H("New in 1.60.1.31: enchant targets") .. "\n\n",
+            B .. "Right-click an enchant's bar, Enchant target, to pick the item it goes on; each click enchants it. Optionally BarTab answers the replace and bind questions.\n",
+            B .. "Recipes in Inactive show as one bar per recipe, and a stop rule now keeps a recipe tracked until it's reached.\n",
+            B .. "Fixes: Cooking bars clear at 300, multi-crafts the game cut short carry on, and the BarTab window no longer starts in a corner.\n\n",
             H("New in 1.60.1.30: skill goals that finish the job") .. "\n\n",
             B .. "\"Make until I reach...\": Shift-click crafts all your materials allow and stops at the level; the last point is made one craft at a time.\n",
             B .. "Recipe names line up: gray recipes get a gray dash, and ones whose color isn't known yet a blank space.\n",
@@ -148,7 +152,12 @@ GUIDE_PAGES = {
             .. H("Shared materials") .. "\n\n"
             .. "When several bars count the same material, it's shared out in list order, so the bar higher up claims it first. Ctrl-drag bars to reorder them, or change this in the settings.\n\n"
             .. H("Count down as you craft") .. "\n\n"
-            .. "With Count down on (a bar's right-click menu, Rules; or a default in the settings), each craft takes one craft's worth off the recipe's bars, so the bar shows what's left to make.",
+            .. "With Count down on (a bar's right-click menu, Rules; or a default in the settings), each craft takes one craft's worth off the recipe's bars, so the bar shows what's left to make.\n\n"
+            .. H("Enchants") .. "\n\n"
+            .. "Right-click an enchant's bar (" .. C("Enchant Bracer - Lesser Stamina") .. ") and choose Enchant target to pick the item it goes on: any item in your bags or equipped it fits, the equipped one marked. Each click then enchants that item; the tooltip says which. Leave it on None to click the item yourself.\n\n"
+            .. B .. "Enchants go one per click: the game asks before each enchant onto an item that has one, and only your own click can answer. Enchanting crafts that make something (wands, rods, oils) batch as usual.\n"
+            .. B .. "Tick \"Don't ask before replacing an enchant or binding the item\" (same menu) and BarTab answers those questions for you, for that recipe and only on your clicks.\n"
+            .. B .. "Unequipped into your bags (or the other way round), the item is still found; sold or banked, the bar goes back to None and says so.",
     },
     {
         title = "Chain crafting",

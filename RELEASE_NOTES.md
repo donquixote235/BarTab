@@ -1,13 +1,17 @@
-# BarTab 1.60.1.30: skill goals that finish the job
+# BarTab 1.60.1.31: enchant targets
 
 A /reload is enough after installing; no new files this time.
 
 ## New
 
-- **"Make until I reach..." gets you there:** Shift-click crafts as many as your materials allow and stops at the level. One point short with a yellow or green recipe, BarTab says "Almost there" and makes the rest one at a time, checking your skill after each, so it never crafts past the level.
-- **Recipe names line up:** gray recipes get a light gray dash, and recipes whose color isn't known yet an empty space, each as wide as the skill-up arrows.
-- **Arrows on a new computer:** hovering any bar of a profession notes the colors of all its tracked recipes, without opening the window.
+- **Enchant targets:** right-click an enchant's bar, Enchant target, and pick the item it goes on, from your bags or equipped. Each click then enchants it. Tick "Don't ask before replacing an enchant or binding the item" and BarTab answers those questions on your clicks.
+- **Enchants go one per click**, and the tooltip says so; wands, rods and oils batch as usual.
+- A batch the game cuts short after one craft is asked for again.
 
 ## Fixed
 
-- A "Make until I reach..." batch could craft one past the level.
+- "Untrack when it turns gray" at skill 300.
+- A recipe in Inactive listed once per ingredient.
+- A stop rule overridden by "untrack after crafting" (recipes tracked from an appearance offer).
+- An error in the cooldown check during combat.
+- The BarTab window starting in the bottom-left corner.

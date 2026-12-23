@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.60.1.31
+
+- Enchant targets: right-click an enchant's bar, Enchant target, and pick the item it goes on: any item in your bags or equipped that it fits ("Willow Bracers (Equipped)"), or None. Each click then enchants that item, and the tooltip says which ("Enchants: Willow Bracers (equipped)"). An item moved between your bags and equipped is still found; one that's gone sends the bar back to None, with a note.
+- "Don't ask before replacing an enchant or binding the item" (in the same menu, off by default) answers the game's replace-enchant and bind questions for that recipe, only as part of your own click.
+- Enchants go one cast per click, with an item chosen or not: the game asks before each enchant onto an item that already has one, and every cast without a chosen item waits for you to click the item. Click, Shift-click and Alt-click all say so on the tooltip. Enchanting crafts that make something (wands, rods, oils) batch as usual.
+- Fixed: "untrack when it turns gray" didn't fire at 300 (Cooking). At the top skill every recipe counts as gray, and its bar shows the gray dash.
+- Fixed: a recipe in Inactive showed once per ingredient (Gloves of the Greatfather twice). It's one bar for the recipe now, as when it's active.
+- Fixed: a stop rule ("stop tracking at 240", "when it turns green") now wins over "untrack after crafting", which recipes tracked from an appearance offer come with. Wicked Leather Gauntlets was removed after every craft.
+- A Shift- or Alt-click batch the game ends after one craft without a word is asked for again (when nothing interrupted it and the materials are there), up to 3 times.
+- Fixed: an error in the profession cooldown check when the game returns cooldowns as secret values (in combat).
+- Fixed: the BarTab window could start in the bottom-left corner. With no quests tracked the tracker hides itself; BarTab now puts its bars in the tracker first, which shows it again, and only uses its own window if the tracker stays hidden.
+
 ## 1.60.1.30
 
 - "Make until I reach...": Shift-click crafts as many as your materials allow, and the batch stops at the level. It used to craft one per point still needed, which fell short when yellow or green crafts gave no point (15 crafts from 225 reached 232).
