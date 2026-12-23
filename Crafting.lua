@@ -1628,34 +1628,41 @@ skillResumeWatcher:SetScript("OnEvent", function()
     if skillResume and skillResume.waiting then ResumeSkillCraftSoon(0.3) end
 end)
 
--- Now and then the game makes one of a batch and stops, without a word (a
--- profession loaded a moment before, it seems): asking again works. So when
--- no next craft starts within 2 seconds of one finishing, and nothing ended
--- the batch on purpose (moving or Escape interrupts it, a stop rule ends
--- it), BarTab asks for the rest, up to 3 times a batch.
+-- Now and then the game makes one of a batch and stops, without a word.
+-- Asking for the rest by itself doesn't work (the game only takes a craft
+-- from your click or key press: logged as asked for and never cast), so
+-- when no next craft starts within 2 seconds of one finishing, and nothing
+-- ended the batch on purpose (moving interrupts it, a stop rule ends it),
+-- BarTab says so: the next click carries on with the rest (a chain of
+-- materials picks up where it stopped).
 function WatchBatchCarriesOn(job)
     local done = job.done
     C_Timer.After(2, function()
         if crafting ~= job or job.done ~= done then return end
         if CastingNow() or IsRepeatingCraft() or InCombatLockdown() then return end
         -- Waiting on you: "replace the enchant?" or "this will bind it".
-        if StaticPopup_Visible and (StaticPopup_Visible("REPLACE_ENCHANT") or StaticPopup_Visible("BIND_ENCHANT")) then
+        if EnchantQuestionShowing and EnchantQuestionShowing() then
             WatchBatchCarriesOn(job)
             return
         end
         local left = job.amount - job.done
         local can = GetCraftableCount(job.id) or 0
+        crafting = nil
         if left < 1 or can < 1 then
             CraftLog("batch ended after " .. done .. " of " .. job.amount .. " (no materials for more)")
-            crafting = nil
             QueueAfterCraft(job.id)
             return
         end
-        if (job.resumes or 0) >= 3 then return end
-        job.resumes = (job.resumes or 0) + 1
-        CraftLog("batch stopped after " .. done .. " of " .. job.amount .. "; asking for the other " .. math.min(left, can))
-        job.last = GetTime()
-        CraftCall(job.id, math.min(left, can))
+        CraftLog("batch stopped after " .. done .. " of " .. job.amount .. "; waiting for a click")
+        if chainJob then
+            -- The rest of this step, then on down the chain.
+            local step = chainJob.steps and chainJob.steps[chainJob.index]
+            if step and step.recipeID == job.id and step.crafts then step.crafts = math.max(1, step.crafts - done) end
+            chainJob.paused = true
+            chainJob.index = chainJob.index - 1
+        end
+        Print(("The game stopped after %d of %d %s; click the bar (or press your craft key) to make the rest."):format(
+            done, job.amount, GetRecipeName(job.id) or "crafts"))
     end)
 end
 
