@@ -20,3 +20,10 @@ profession's own question, answered:	2
 not part of a click, answered:	2
 CHAT BarTab: The game didn't take BarTab's answer to its question, so it closed without enchanting. BarTab will leave those questions to you this session; click the bar again and answer Yes.
 after the game ignored it, answered:	3
+tooltip	Enchants: Willow Bracers of the Sorcerer (equipped)
+tooltip	Click: enchant Willow Bracers of the Sorcerer once
+tooltip	Shift-click: enchant Willow Bracers of the Sorcerer once
+tooltip	Alt-click: enchant Willow Bracers of the Sorcerer once
+tooltip	Current action: enchant Willow Bracers of the Sorcerer once
+tooltip	Right-click: options
+tooltip	Ctrl-click: open recipe  ·  Ctrl-drag: reorder

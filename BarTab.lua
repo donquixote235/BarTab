@@ -537,7 +537,15 @@ function ShowBarTooltip(owner)
         local time = BatchTimeText(item.recipeID, crafts)
         return time and (", " .. time) or ""
     end
+    -- An enchant with a chosen item goes one cast per click, whatever the
+    -- click (the game asks before each enchant after the first).
+    local okTarget, _, enchantOnto = pcall(FindEnchantTarget, item.recipeID)
+    if not okTarget then enchantOnto = nil end
     local function describe(action)
+        if enchantOnto and (action == "one" or action == "fit" or action == "max") then
+            return "enchant " .. enchantOnto.name .. " once" .. (BatchTimeText(item.recipeID, 1)
+                and (" (" .. BatchTimeText(item.recipeID, 1) .. ")") or "")
+        end
         if action == "one" then
             return "craft 1" .. (BatchTimeText(item.recipeID, 1) and (" (" .. BatchTimeText(item.recipeID, 1) .. ")") or "")
         elseif action == "fit" then

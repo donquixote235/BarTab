@@ -228,6 +228,8 @@ function CraftNow(item, amount)
     recentlyStopped[item.recipeID] = nil -- a new click: craft it again
     crafting = { id = item.recipeID, amount = amount, done = 0, last = GetTime() }
     local ok, err = CraftCall(item.recipeID, amount)
+    -- (An enchant onto a chosen item goes one per click: say what's made.)
+    if ok and crafting and crafting.amount and crafting.amount < amount then amount = crafting.amount end
     if not ok then
         crafting = nil
         Print("Craft failed: " .. tostring(err))

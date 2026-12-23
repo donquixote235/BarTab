@@ -79,3 +79,18 @@ NS.lastTargetedEnchant = { recipeID = 13501, time = W.now }
 NS.lastCraftClick = W.now
 NS.AnswerEnchantQuestion("REPLACE_TRADESKILL_ENCHANT"); RunTimers(1)
 print("after the game ignored it, answered:", answered)
+
+-- The bar's tooltip says one cast for every click, not a batch.
+equipped[9] = 5000
+NS.EnchantTargets()[13501] = { itemID = 5000, name = "Willow Bracers of the Sorcerer", slot = 9 }
+local lines = {}
+local add = GameTooltip.AddLine
+GameTooltip.AddLine = function(self, text, ...) lines[#lines + 1] = text; if add then return add(self, text, ...) end end
+local key
+for k, item in pairs(NS.trackedItems) do key = k end
+NS.trackedItems.ench = { name = "Enchant Bracer - Lesser Stamina", recipeID = 13501, goal = 1, start = 0,
+    profession = "Enchanting" }
+NS.ShowBarTooltip({ itemKey = "ench", isBar = true })
+for _, text in ipairs(lines) do
+    if type(text) == "string" and (text:find("[Cc]lick") or text:find("action") or text:find("Enchants")) then print("tooltip", text) end
+end
