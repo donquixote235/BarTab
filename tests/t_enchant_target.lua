@@ -45,9 +45,8 @@ print("target now:", NS.EnchantTargets()[13501])
 
 -- "Replace the enchant?" answered only with the box ticked.
 local answered = 0
-ReplaceEnchant = function() answered = answered + 1 end
+StaticPopup1 = { button1 = { Click = function() answered = answered + 1 end } }
 StaticPopup_Visible = function() return "StaticPopup1" end
-StaticPopup_Hide = function() end
 entry = NS.EnchantTargetMenuEntry(13501)
 entry.choices[2][2]() -- the bracers in the bag
 NS.CraftCall(13501, 1)

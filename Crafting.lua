@@ -12082,26 +12082,47 @@ end
 -- "Replace the enchant?" and "This will bind it to you", answered yes for a
 -- recipe with "Don't ask..." ticked, while BarTab is casting it onto its
 -- chosen item (a batch included). Any other time the game asks as usual.
-ENCHANT_ANSWERS = { REPLACE_ENCHANT = "ReplaceEnchant", BIND_ENCHANT = "BindEnchant" }
+-- The answer is the dialog's own Yes button, so it does just what your
+-- click would. Watched both ways: the game's event, and the dialog showing.
+ENCHANT_QUESTIONS = { REPLACE_ENCHANT = true, BIND_ENCHANT = true }
 
 function AnswerEnchantQuestion(which)
     local cast = lastTargetedEnchant
-    if not cast or not EnchantAutoAccept()[cast.recipeID] then return end
+    if not cast then CraftLog(which .. ": not a cast onto a chosen item") return end
+    if not EnchantAutoAccept()[cast.recipeID] then CraftLog(which .. ": \"Don't ask\" is off") return end
     -- The batch is still going (or it's the moment after the cast).
-    local ours = (crafting and crafting.id == cast.recipeID) or GetTime() - cast.time < 10
-    if not ours then return end
-    local answer = _G[ENCHANT_ANSWERS[which]]
-    if type(answer) ~= "function" then return end
-    C_Timer.After(0, function()
-        if not (StaticPopup_Visible and StaticPopup_Visible(which)) then return end
-        CraftLog("answered " .. which .. " for " .. tostring(cast.recipeID))
-        local ok = pcall(answer)
-        if ok and StaticPopup_Hide then StaticPopup_Hide(which) end
-    end)
+    local ours = (crafting and crafting.id == cast.recipeID) or GetTime() - cast.time < 15
+    if not ours then CraftLog(which .. ": the cast was too long ago") return end
+    local tries = 0
+    local function Click()
+        tries = tries + 1
+        local name = StaticPopup_Visible and StaticPopup_Visible(which)
+        local dialog = name and _G[name]
+        if not dialog then
+            -- (The dialog can show a moment after the event.)
+            if tries < 5 then C_Timer.After(0.1, Click) else CraftLog(which .. ": no dialog showed") end
+            return
+        end
+        CraftLog("answering " .. which .. " for " .. tostring(cast.recipeID))
+        local button = dialog.button1 or (dialog.GetButton and dialog:GetButton(1))
+        if button and button.Click then
+            button:Click()
+        elseif StaticPopup_OnClick then
+            StaticPopup_OnClick(dialog, 1)
+        end
+    end
+    C_Timer.After(0, Click)
 end
 
+enchantQuestionWatcher = CreateFrame("Frame")
+for event in pairs(ENCHANT_QUESTIONS) do
+    pcall(enchantQuestionWatcher.RegisterEvent, enchantQuestionWatcher, event)
+end
+enchantQuestionWatcher:SetScript("OnEvent", function(_, event)
+    Safe("enchant questions", AnswerEnchantQuestion)(event)
+end)
 if hooksecurefunc and StaticPopup_Show then
     hooksecurefunc("StaticPopup_Show", function(which)
-        if ENCHANT_ANSWERS[which] then Safe("enchant questions", AnswerEnchantQuestion)(which) end
+        if ENCHANT_QUESTIONS[which] then Safe("enchant questions", AnswerEnchantQuestion)(which) end
     end)
 end
