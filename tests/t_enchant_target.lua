@@ -94,3 +94,16 @@ NS.ShowBarTooltip({ itemKey = "ench", isBar = true })
 for _, text in ipairs(lines) do
     if type(text) == "string" and (text:find("[Cc]lick") or text:find("action") or text:find("Enchants")) then print("tooltip", text) end
 end
+
+-- No item chosen: still one at a time, and the tooltip says to click the item.
+-- A wand (not an enchant) batches as usual.
+NS.EnchantTargets()[13501] = nil
+lines = {}
+NS.ShowBarTooltip({ itemKey = "ench", isBar = true })
+for _, text in ipairs(lines) do
+    if type(text) == "string" and text:find("^Shift") then print("no target:", text) end
+end
+NS.CraftCall(13501, 5)
+W.Recipe(14293, { name = "Lesser Magic Wand", output = 11287, reagents = {} })
+print("wand an enchant?", NS.IsItemEnchant(14293))
+NS.CraftCall(14293, 5)

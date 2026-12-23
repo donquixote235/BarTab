@@ -11929,6 +11929,14 @@ function EnchantSlotsFor(recipeID)
     return kind and ENCHANT_SLOTS[kind] or nil
 end
 
+-- An enchant you put on an item ("Enchant Bracer - Lesser Stamina"), as
+-- opposed to an Enchanting craft that makes something (a wand, a rod, an
+-- oil), which batches like any other.
+function IsItemEnchant(recipeID)
+    local name = GetRecipeName(recipeID)
+    return name and name:find("^Enchant .+ %- ") ~= nil or false
+end
+
 function EnchantTargets()
     settings.enchantTargets = settings.enchantTargets or {}
     local key = CharacterKey()
@@ -12048,6 +12056,12 @@ function CraftCall(recipeID, amount)
         EnchantTargets()[recipeID] = nil
         Print(("%s isn't equipped or in your bags any more; %s goes back to None (click the item to enchant it)."):format(
             name, GetRecipeName(recipeID) or "the enchant"))
+    end
+    -- An enchant with no item chosen: each cast waits for you to click the
+    -- item, so one at a time too.
+    if (amount or 1) > 1 and IsItemEnchant(recipeID) then
+        if crafting and crafting.id == recipeID then crafting.amount = crafting.done + 1 end
+        amount = 1
     end
     return pcall(C_TradeSkillUI.CraftRecipe, recipeID, amount)
 end

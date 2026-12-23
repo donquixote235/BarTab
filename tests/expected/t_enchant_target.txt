@@ -27,3 +27,7 @@ tooltip	Alt-click: enchant Willow Bracers of the Sorcerer once
 tooltip	Current action: enchant Willow Bracers of the Sorcerer once
 tooltip	Right-click: options
 tooltip	Ctrl-click: open recipe  ·  Ctrl-drag: reorder
+no target:	Shift-click: enchant once (click the item)
+CraftRecipe	13501	1
+wand an enchant?	False
+CraftRecipe	14293	5

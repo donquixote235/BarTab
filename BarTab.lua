@@ -541,10 +541,16 @@ function ShowBarTooltip(owner)
     -- click (the game asks before each enchant after the first).
     local okTarget, _, enchantOnto = pcall(FindEnchantTarget, item.recipeID)
     if not okTarget then enchantOnto = nil end
+    local okEnchant, itemEnchant = pcall(IsItemEnchant, item.recipeID)
+    itemEnchant = okEnchant and itemEnchant
     local function describe(action)
         if enchantOnto and (action == "one" or action == "fit" or action == "max") then
             return "enchant " .. enchantOnto.name .. " once" .. (BatchTimeText(item.recipeID, 1)
                 and (" (" .. BatchTimeText(item.recipeID, 1) .. ")") or "")
+        end
+        -- No item chosen: each cast waits for you to click the item.
+        if itemEnchant and (action == "one" or action == "fit" or action == "max") then
+            return "enchant once (click the item)"
         end
         if action == "one" then
             return "craft 1" .. (BatchTimeText(item.recipeID, 1) and (" (" .. BatchTimeText(item.recipeID, 1) .. ")") or "")
