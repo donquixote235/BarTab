@@ -4661,8 +4661,9 @@ if C_TradeSkillUI and C_TradeSkillUI.SetRecipeFavorite and hooksecurefunc then
 end
 
 -- Appearance bars whose appearance you've since collected some other way
--- (looted or bought the item, an alt equipped one) are done: they follow
--- their After crafting rule (untrack, unless you changed it).
+-- (looted or bought the item, an alt equipped one, or by crafting it) are
+-- done: they follow their After crafting rule (untrack, unless you changed
+-- it). Unless you've given the recipe a goal or a stop rule since.
 function CheckCollectedAppearances()
     if not trackedItems then return end
     local done = {}
@@ -4673,7 +4674,23 @@ function CheckCollectedAppearances()
         end
     end
     for recipeID in pairs(done) do
-        AfterCraftDone(recipeID, "appearance collected")
+        -- A goal or stop rule you gave it ("stop tracking at 265", "make
+        -- until I reach...") keeps it: it's no longer just for the look.
+        local kept = false
+        for _, item in pairs(trackedItems) do
+            if item.recipeID == recipeID and not item.container
+                and (item.untilSkill or item.untilColor or item.skillGoal or IsOutputBar(item)) then
+                kept = true
+            end
+        end
+        if kept then
+            for _, item in pairs(trackedItems) do
+                if item.recipeID == recipeID and not item.container then item.forAppearance = nil end
+            end
+            CraftLog("appearance collected for " .. tostring(recipeID) .. "; kept for its goal or stop rule")
+        else
+            AfterCraftDone(recipeID, "appearance collected")
+        end
     end
 end
 
