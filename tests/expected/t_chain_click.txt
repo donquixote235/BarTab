@@ -1,0 +1,4 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Tracking Turtle Scale Gloves (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.
+CHAT BarTab: Next: 1 Turtle Scale Gloves. Click the bar again (or press your craft key) to go on.
+paused:	True

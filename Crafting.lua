@@ -1599,7 +1599,7 @@ function ResumeSkillCraft()
             skill, resume.goal))
         return
     end
-    if InCombatLockdown() or not IsProfessionLoaded(item) then
+    if InCombatLockdown() or not IsProfessionLoaded(item) or craftNeedsClick then
         skillResume = nil
         Print(("%s is at %d of %d; click the %s bar to carry on."):format(profession or item.profession or "Your skill",
             skill, resume.goal, name))
@@ -2750,11 +2750,15 @@ function RunChainStep(fromTimer)
             .. ": the materials aren't there. Stopped.")
         return
     end
-    if fromTimer and not IsProfessionLoaded(stepItem) then
+    -- Between steps (not from a click): the game takes a craft only from
+    -- your click or key press (asking from BarTab's side is a blocked
+    -- action), so the next step waits for one.
+    if fromTimer then
         job.paused = true
         job.index = job.index - 1
-        Print(("Next: %d %s (%s). Click the bar again (or press your craft-next key) to go on."):format(amount,
-            GetRecipeName(step.recipeID) or step.name or "", stepItem.profession or "another profession"))
+        local profession = not IsProfessionLoaded(stepItem) and stepItem.profession
+        Print(("Next: %d %s%s. Click the bar again (or press your craft key) to go on."):format(amount,
+            GetRecipeName(step.recipeID) or step.name or "", profession and (" (" .. profession .. ")") or ""))
         return
     end
     -- Materials made, and the next step needs a station you're not at.
@@ -12231,3 +12235,20 @@ if hooksecurefunc and StaticPopup_Show then
         if ENCHANT_QUESTIONS[which] then Safe("enchant questions", AnswerEnchantQuestion)(which) end
     end)
 end
+
+-- The game refusing a craft BarTab asked for outside a click ("Interface
+-- action failed because of an AddOn"): from then on this session, crafts
+-- that would start by themselves (the last point of a skill goal) wait for
+-- your click instead.
+craftNeedsClick = false
+blockedWatcher = CreateFrame("Frame")
+for _, blockedEvent in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+    pcall(blockedWatcher.RegisterEvent, blockedWatcher, blockedEvent)
+end
+blockedWatcher:SetScript("OnEvent", function(_, event, addon, action)
+    if addon ~= "BarTab" then return end
+    CraftLog(event .. " " .. tostring(action))
+    if type(action) == "string" and (action:find("Craft") or action:find("TradeSkill")) then
+        craftNeedsClick = true
+    end
+end)
