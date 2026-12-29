@@ -302,6 +302,15 @@ function BuildConfigFrame()
         yr = AddCheck(fpage, yr, "Minimap button", "BarTab's button on the minimap.",
             function() return settings.minimapButton ~= false end,
             function(v) settings.minimapButton = v; UpdateMinimapButton() end, R + 4)
+
+        -- Everything optional off in one go, and back the way it was.
+        local by = math.min(yl, yr) - 14
+        AddButton(fpage, L + 4, by, 200, "Crafting bars only",
+            "Turns off everything optional: alerts and sounds, tooltip lines, drop counting, quest offers, login notes, and the vendor, bank, mail and auction helpers. What's left: your bars, and clicking them to craft. (The minimap button stays.)",
+            function() SetCraftingBarsOnly(true); RefreshConfig() end)
+        AddButton(fpage, L + 214, by, 200, "Turn everything back on",
+            "Puts back what \"Crafting bars only\" turned off, the way you had it.",
+            function() SetCraftingBarsOnly(false); RefreshConfig() end)
     end
 
     -- General ------------------------------------------------------------
@@ -1189,4 +1198,49 @@ end
 _G.BarTab_OnAddonCompartmentClick = function()
     ToggleConfig()
 end
+end
+
+-- "Crafting bars only" (Features tab): what it turns off, and to what.
+-- Per-character choices (Characters tab) stay as they are.
+LEAN_SETTINGS = {
+    readyGlow = false, requirementTags = false, questRecipes = false, heldStripes = false,
+    itemTooltips = false, nodeTooltips = false, dropSources = false, storageCounts = false, dropCounting = false,
+    goalAlerts = false, makeableAlerts = false, stationSound = false, makeMoreSound = false,
+    bagSpaceWarn = false, trainingReminders = false,
+    offerTools = false, auctionWarn = false, auctionList = false, sessionAtLogin = false,
+    cooldownNotes = false, requestNotices = false, recipeListMarks = false,
+    vendorBuy = "off", bankWithdraw = "off", vendorSell = "off", mailSend = "off", mailCollect = "off",
+    bankDeposit = "off", altShopping = false, requestBars = false,
+}
+
+function SetCraftingBarsOnly(on)
+    if on then
+        if not settings.leanSaved then
+            local saved = {}
+            for key in pairs(LEAN_SETTINGS) do
+                local value = settings[key]
+                if value == nil then value = "__unset" end
+                saved[key] = value
+            end
+            settings.leanSaved = saved
+        end
+        for key, value in pairs(LEAN_SETTINGS) do settings[key] = value end
+        if auctionTab then
+            if auctionPanel and auctionPanel:IsShown() then pcall(SetAuctionPanelOpen, false) end
+            auctionTab:Hide()
+        end
+        Print("Crafting bars only: everything optional is off. \"Turn everything back on\" (Features tab) puts it back.")
+    else
+        local saved = settings.leanSaved
+        for key in pairs(LEAN_SETTINGS) do
+            local value = saved and saved[key]
+            if value == "__unset" then value = nil end
+            settings[key] = value
+        end
+        settings.leanSaved = nil
+        Print(saved and "Everything is back the way you had it." or "Everything optional is on again.")
+    end
+    pcall(RefreshRecipeListMarks)
+    pcall(UpdateMinimapButton)
+    UpdateBars()
 end

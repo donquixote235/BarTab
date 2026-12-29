@@ -1,0 +1,6 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+CHAT BarTab: Crafting bars only: everything optional is off. "Turn everything back on" (Features tab) puts it back.
+after bars only:	False	False	off	False
+CHAT BarTab: Crafting bars only: everything optional is off. "Turn everything back on" (Features tab) puts it back.
+CHAT BarTab: Everything is back the way you had it.
+back on:	None	True	auto	None	None
