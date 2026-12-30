@@ -1,0 +1,5 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+loaded profession while linked:	None
+producer noted while linked:	None
+loaded profession, your own:	Leatherworking	None
+producer noted, your own:	True

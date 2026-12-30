@@ -33,9 +33,25 @@ function ProfessionsOpen()
         and ProfessionsFrame:IsShown() and true or false
 end
 
--- Name and ID of the profession the game has loaded, if any.
+-- Someone else's profession is showing: a linked one from chat, a guild
+-- member's, or an NPC's. Its recipes aren't yours: BarTab reads nothing from
+-- it (no new-recipe offers, no recipes you "can make", no colors).
+function OthersProfessionShown()
+    local api = C_TradeSkillUI
+    if not api then return false end
+    for _, check in ipairs({ api.IsTradeSkillLinked, api.IsTradeSkillGuild, api.IsTradeSkillGuildMember, api.IsNPCCrafting }) do
+        if check then
+            local ok, shown = pcall(check)
+            if ok and shown then return true end
+        end
+    end
+    return false
+end
+
+-- Name and ID of the profession the game has loaded, if any (yours).
 function LoadedProfession()
     if not (C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo) then return nil end
+    if OthersProfessionShown() then return nil end
     local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
     if ok and type(info) == "table" and info.professionName and info.professionName ~= "" then
         -- The game can report ID 0 (unknown); that's no ID at all.
@@ -1724,6 +1740,8 @@ DIFFICULTY_COLORS = {
 -- profession is loaded: hovering a bar or with the window open).
 function GetRecipeColor(recipeID)
     if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo) then return nil end
+    -- (Someone else's: colored for their skill, not yours.)
+    if OthersProfessionShown() then return nil end
     local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
     if not ok or type(info) ~= "table" or info.learned == false then return nil end
     local difficulty = info.relativeDifficulty
@@ -2810,6 +2828,7 @@ end
 function ScanProducers()
     if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs
         and C_TradeSkillUI.GetRecipeSchematic) then return end
+    if OthersProfessionShown() then return end
     local okInfo, base = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
     local profession = okInfo and type(base) == "table" and base.professionName
     if not profession or profession == "" then return end
@@ -11277,6 +11296,7 @@ end
 -- ones, and any other learned recipe that's on cooldown now.
 function ScanRecipeCooldowns()
     if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) then return end
+    if OthersProfessionShown() then return end
     local ok, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
     if not ok or type(ids) ~= "table" then return end
     local list = MyCooldowns()

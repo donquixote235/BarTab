@@ -65,6 +65,7 @@ end
 
 -- Name of the profession window that's currently open, if any.
 GetOpenProfessionName = function()
+    if OthersProfessionShown and OthersProfessionShown() then return nil end
     if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
         local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
         if ok and type(info) == "table" and info.professionName
