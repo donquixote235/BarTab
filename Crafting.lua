@@ -8092,6 +8092,7 @@ function SyncMaterialBars()
             item = { virtual = true, start = 0 }
             if entry.recipe then item.recBar = true else item.matBar = true end
             trackedItems[key] = item
+            CraftLog("bar for " .. tostring(key) .. (entry.inactive and " (Inactive)" or ""))
         end
         table.sort(entry.recipes, function(a, b)
             return (trackedItems[a].order or 0) < (trackedItems[b].order or 0)
@@ -9854,6 +9855,7 @@ function TrackRecipeQuick(recipeID)
             end
             local name = TrackRecipeForAppearance(recipeID, GetRecipeOutput(recipeID), profession, skillLineID,
                 picks, nil, "track", 1)
+            CraftLog("tracked " .. tostring(recipeID) .. " (" .. tostring(name) .. ")")
             if name then
                 UpdateBars()
                 Print("Tracking " .. name .. " (one craft). Right-click its bar for crafts, rules, or to watch just one ingredient.")

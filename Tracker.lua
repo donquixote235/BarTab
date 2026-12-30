@@ -1549,6 +1549,10 @@ function LayoutItemBlock(module, key, section, group, shownBars)
     block:AddCustomRegion(bar, 0, -4)
 
     if not module:LayoutBlock(block) then
+        if not layoutFullLogged then
+            layoutFullLogged = true
+            CraftLog("the tracker had no room for " .. tostring(key) .. " (and what follows)")
+        end
         return false
     end
     shownBars[bar] = true
