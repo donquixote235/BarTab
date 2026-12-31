@@ -5726,6 +5726,22 @@ function ContainerItemBound(bag, slot)
     return false
 end
 
+-- How many of an item in your bags can be mailed (soulbound stacks left out).
+function MailableCount(itemID)
+    if not itemID then return 0 end
+    local total = 0
+    local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+    for bag = 0, lastBag do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+            if ok and type(info) == "table" and info.itemID == itemID and not info.isBound then
+                total = total + (info.stackCount or 1)
+            end
+        end
+    end
+    return total
+end
+
 -- The bank's containers: the bank itself and its bags (not your own bags).
 function BankContainers()
     local list, seen = {}, {}
@@ -6814,7 +6830,8 @@ function FindMailSends(allSpare)
     local myNeeds = MyKeepCounts(scan)
     local spare = {}
     for id, count in pairs(scan.byID) do
-        local left = count - (myNeeds[id] or 0)
+        -- (Soulbound stacks can't be mailed, so they don't count as spare.)
+        local left = math.min(count - (myNeeds[id] or 0), MailableCount(id))
         if left > 0 then spare[id] = left end
     end
     local sends, sent = {}, {}   -- sent: character -> itemID -> count
@@ -7004,9 +7021,11 @@ function BankAltSends(sends)
     for _, send in ipairs(sends or {}) do going[send.itemID] = true end
     local kept = DepositKept()
     for _, entry in ipairs(FindBankDeposits()) do
-        if not going[entry.itemID] and not kept[entry.itemID] then
+        -- Only what can be mailed: soulbound stacks (Demonic Rune) stay.
+        local mailable = math.min(entry.count or 0, MailableCount(entry.itemID))
+        if not going[entry.itemID] and not kept[entry.itemID] and mailable > 0 then
             list[#list + 1] = { to = CharacterName(bankAlt), character = bankAlt, itemID = entry.itemID,
-                name = entry.name, count = entry.count, max = entry.count, note = "for the bank", kind = "bank" }
+                name = entry.name, count = mailable, max = mailable, note = "for the bank", kind = "bank" }
         end
     end
     return list

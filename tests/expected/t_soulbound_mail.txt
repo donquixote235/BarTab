@@ -1,0 +1,3 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+Demonic Rune mailable:	0
+Rugged Leather mailable:	3
