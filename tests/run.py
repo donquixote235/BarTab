@@ -40,7 +40,8 @@ def run(test_path):
                   'local ok, err = pcall(f, "BarTab", NS) if not ok then print("RUN ERROR %s: " .. tostring(err)) end end end\n' \
                   % (lua_str(os.path.join(ROOT, name)), name)
     # A login, as the game would: saved data, then the login itself.
-    loader += 'FireEvent("ADDON_LOADED", "BarTab")\nFireEvent("PLAYER_LOGIN")\nRunTimers(20)\n'
+    # (The first-run question is answered already, except in its own test.)
+    loader += 'FireEvent("ADDON_LOADED", "BarTab")\nif NS.settings then NS.settings.firstRunAsked = true end\nFireEvent("PLAYER_LOGIN")\nRunTimers(20)\n'
     try:
         rt.execute(loader)
         with open(test_path, encoding="utf-8") as f:

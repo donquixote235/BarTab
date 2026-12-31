@@ -1,0 +1,10 @@
+CHAT BarTab: New here? Type /bartab guide for the user's guide, or /bartab help for quick tips.
+POPUP BARTAB_FIRST_RUN: Welcome to BarTab!
+
+Start with everything (alerts, tooltip lines, drop counts, and help at vendors, the bank and the mailbox), or just the crafting bars?
+
+You can change this any time on the Features tab of /bartab config.
+CHAT BarTab: Crafting bars only: everything optional is off. "Turn everything back on" (Features tab) puts it back.
+just the bars:	False	False
+CHAT BarTab: Everything is back the way you had it.
+back on:	None	None

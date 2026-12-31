@@ -390,6 +390,7 @@ function ShowLoginTip()
     if not seen and brandNewInstall then
         Print("New here? Type " .. C("/bartab guide") .. " for the user's guide, or " .. C("/bartab help") .. " for quick tips.")
         settings.guidePage = 2 -- Getting started
+        C_Timer.After(3, function() Safe("first run", AskFirstRunSetup)() end)
     elseif version and seen ~= version then
         Print("Updated to " .. version .. ". Type " .. C("/bartab guide") .. " to see what's new.")
         settings.guidePage = 1 -- What's new
@@ -397,4 +398,28 @@ function ShowLoginTip()
         Print("Type " .. C("/bartab guide") .. " for the user's guide, or " .. C("/bartab help") .. " for quick tips.")
     end
     settings.guideSeenVersion = version or seen or "?"
+end
+
+-- The first time BarTab loads (no saved settings yet): start with
+-- everything, or just the crafting bars? The same as the Features tab's two
+-- buttons, asked once.
+function AskFirstRunSetup()
+    if settings.firstRunAsked or not (StaticPopupDialogs and StaticPopup_Show) then return end
+    settings.firstRunAsked = true
+    StaticPopupDialogs.BARTAB_FIRST_RUN = StaticPopupDialogs.BARTAB_FIRST_RUN or {
+        text = "Welcome to BarTab!\n\nStart with everything (alerts, tooltip lines, drop counts, and help at vendors, the bank and the mailbox), or just the crafting bars?\n\nYou can change this any time on the Features tab of /bartab config.",
+        button1 = "Everything",
+        button2 = "Just the bars",
+        OnAccept = function()
+            Print("Everything's on. The Features tab of " .. C("/bartab config") .. " turns any of it off.")
+        end,
+        OnCancel = function(_, _, reason)
+            if reason == "clicked" then SetCraftingBarsOnly(true) end
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        noCancelOnEscape = true, -- Escape: leave everything as it is
+    }
+    StaticPopup_Show("BARTAB_FIRST_RUN")
 end
