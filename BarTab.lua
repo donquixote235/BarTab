@@ -629,15 +629,20 @@ function MissingMaterialsText(recipeID)
 end
 
 -- How many to craft for an action; nil plus a message when there's nothing to do.
--- The skill level a recipe's bars work toward ("Make until I reach..."), if any.
+-- The skill level a recipe's bars work toward, if any: "Make until I
+-- reach...", or a stop rule at a skill level ("stop tracking at 80"), which
+-- says the same thing for a one-craft bar: keep going until then.
 function SkillGoalOf(item)
     if not (item and item.recipeID) then return nil end
     if item.skillGoal then return item.skillGoal end
+    local level
     for _, other in pairs(trackedItems) do
-        if other.recipeID == item.recipeID and not other.container and other.skillGoal then
-            return other.skillGoal
+        if other.recipeID == item.recipeID and not other.container then
+            if other.skillGoal then return other.skillGoal end
+            level = level or other.untilSkill
         end
     end
+    return item.untilSkill or level
 end
 
 function ResolveCraftAmount(item, action)

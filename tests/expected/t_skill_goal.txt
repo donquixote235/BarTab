@@ -4,3 +4,4 @@ no skill goal, fit:	3
 skill goal, fit:	10
 skill goal, one:	1
 fewer materials than the bar:	2
+stop rule at 80, fit:	10

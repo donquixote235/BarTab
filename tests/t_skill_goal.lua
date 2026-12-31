@@ -13,3 +13,10 @@ print("skill goal, fit:", NS.ResolveCraftAmount(bar, "fit"))
 print("skill goal, one:", NS.ResolveCraftAmount(bar, "one"))
 W.Bags(NS, { [LW.HEAVY] = 12 })
 print("fewer materials than the bar:", NS.ResolveCraftAmount(bar, "fit"))
+
+-- A stop rule at a skill level ("stop tracking at 80") on a one-craft bar:
+-- Shift-click goes on until then, the same.
+bar.skillGoal = nil
+bar.untilSkill = 80
+W.Bags(NS, { [LW.HEAVY] = 60 })
+print("stop rule at 80, fit:", NS.ResolveCraftAmount(bar, "fit"))
